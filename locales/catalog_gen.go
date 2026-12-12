@@ -9679,6 +9679,16 @@ func (msgs Messages) SettingsAIClearKey() string {
 	return Catalog.Format(msgs.locale, "settingsAIClearKey", nil)
 }
 
+// SettingsAIReplaceKey says "更换"
+// in the language the app shows.
+func SettingsAIReplaceKey() string { return In(i18n.Locale()).SettingsAIReplaceKey() }
+
+// SettingsAIReplaceKey says "更换"
+// in the language of msgs.
+func (msgs Messages) SettingsAIReplaceKey() string {
+	return Catalog.Format(msgs.locale, "settingsAIReplaceKey", nil)
+}
+
 // UsagePasteKeyPrompt says "在设置里粘贴 API Key"
 // in the language the app shows.
 func UsagePasteKeyPrompt() string { return In(i18n.Locale()).UsagePasteKeyPrompt() }
