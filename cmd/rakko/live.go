@@ -619,6 +619,7 @@ type downloadFile struct {
 	done   int64
 	total  int64 // 0 when the browser does not say
 	mod    time.Time
+	rate   float64 // bytes per second, smoothed; 0 until two scans have seen it grow
 }
 
 // downloadProgress is the persistent activity's snapshot.

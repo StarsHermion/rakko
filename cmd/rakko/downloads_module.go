@@ -48,6 +48,12 @@ const (
 	// download that resumes writes to the file again, so its modification
 	// time moves forward and it is shown again.
 	downloadStaleAfter = 24 * time.Hour
+	// downloadIdleAfter is how long a partial may stop growing and still count
+	// as a download in flight. A browser that pauses or loses the network
+	// keeps its .crdownload/.part/.download untouched; past this it no longer
+	// holds the wings or the panel chip. The scan still tracks it, so a
+	// resumed download shows again and a finished one still gets its notice.
+	downloadIdleAfter = 60 * time.Second
 	// downloadClockSkew is how far a partial's modification time may sit
 	// ahead of the scan's clock and still count as a write. The browser and
 	// the scan read the same clock, so a stamp can only lead by the moment
@@ -76,10 +82,12 @@ type downloadsModule struct {
 	probeAt time.Time
 	canRead bool
 
-	items    []downloadFile
-	prev     map[string]downloadFile
-	seeded   bool
-	failures int
+	items     []downloadFile
+	prev      map[string]downloadFile
+	grewAt    map[string]time.Time
+	scannedAt time.Time
+	seeded    bool
+	failures  int
 	// pausedAt is when the current string of failed scans began. The wings
 	// are cleared but the baseline is kept, so a completion that happened
 	// while the folder was unreadable still gets its notice.
@@ -91,6 +99,7 @@ func newDownloadsModule(a *shelf) *downloadsModule {
 		host: a, dir: downloadsDir, scan: scanDownloadDir,
 		allowed: platform.CanReadDownloads,
 		now:     time.Now, prev: map[string]downloadFile{},
+		grewAt: map[string]time.Time{},
 	}
 }
 
@@ -134,9 +143,43 @@ func (m *downloadsModule) tick(now time.Time) {
 	}
 	m.failures = 0
 	files = sortDownloads(files)
+	if m.grewAt == nil {
+		m.grewAt = map[string]time.Time{}
+	}
+	for i := range files {
+		f := &files[i]
+		old, seen := m.prev[f.temp]
+		switch {
+		case !seen:
+			if f.mod.IsZero() {
+				m.grewAt[f.temp] = now
+			} else {
+				m.grewAt[f.temp] = f.mod
+			}
+			f.rate = 0
+		case f.done > old.done:
+			m.grewAt[f.temp] = now
+			inst := 0.0
+			if elapsed := now.Sub(m.scannedAt).Seconds(); elapsed > 0 {
+				inst = float64(f.done-old.done) / elapsed
+			}
+			if old.rate == 0 {
+				f.rate = inst
+			} else {
+				f.rate = 0.5*old.rate + 0.5*inst
+			}
+		default:
+			f.rate = 0.5 * old.rate
+		}
+	}
 	cur := make(map[string]downloadFile, len(files))
 	for _, f := range files {
 		cur[f.temp] = f
+	}
+	for temp := range m.grewAt {
+		if _, still := cur[temp]; !still {
+			delete(m.grewAt, temp)
+		}
 	}
 	if m.seeded {
 		// The pause's first good scan diffs against the kept baseline:
@@ -174,8 +217,15 @@ func (m *downloadsModule) tick(now time.Time) {
 	m.pausedAt = time.Time{}
 	m.seeded = true
 	m.prev = cur
-	changed := !sameDownloads(m.items, files)
-	m.items = files
+	m.scannedAt = now
+	var visible []downloadFile
+	for _, f := range files {
+		if downloadIdleAfter >= now.Sub(m.grewAt[f.temp]) {
+			visible = append(visible, f)
+		}
+	}
+	changed := !sameDownloads(m.items, visible)
+	m.items = visible
 	if changed && m.host.win != nil {
 		m.host.win.Invalidate()
 	}
@@ -206,6 +256,8 @@ func (m *downloadsModule) reset() {
 		m.host.win.Invalidate()
 	}
 	m.items, m.prev, m.seeded = nil, map[string]downloadFile{}, false
+	m.grewAt = map[string]time.Time{}
+	m.scannedAt = time.Time{}
 	m.failures = 0
 	m.pausedAt = time.Time{}
 }
@@ -317,7 +369,14 @@ func scanDownloadDir(dir string, now time.Time) ([]downloadFile, error) {
 			if e.IsDir() {
 				continue
 			}
-			info, err := e.Info()
+			// Stat the file itself rather than trusting the directory
+			// entry: on Windows the entry for a file another process is
+			// writing keeps the size and modification time from
+			// creation (measured on the test machine 2026-12-12: still
+			// 0 bytes while megabytes landed), so only a fresh stat
+			// sees the growth. The HFS+/APFS entry is exact, so this
+			// is right on both platforms.
+			info, err := os.Stat(path)
 			if err != nil {
 				continue
 			}

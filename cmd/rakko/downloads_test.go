@@ -7,7 +7,9 @@ package main
 // covered in live_test.go.
 
 import (
+	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -182,5 +184,216 @@ func TestDownloadsModuleIgnoresAnAbandonedZeroBytePartial(t *testing.T) {
 	}
 	if got := downloadMegabytes(f.done); got != "0 B" {
 		t.Fatalf("the chip reads %q, want 0 B", got)
+	}
+}
+
+// A browser holds its .crdownload open and keeps writing to it. On
+// Windows the directory entry for such a file keeps the size and
+// modification time it had at creation, so a scan that reads the entry
+// (the old os.ReadDir Info path) reports the download as still empty
+// however much has landed. The scan must stat the file itself. The
+// writer is a child process (below) that holds the file open until the
+// parent has scanned, so the result cannot pass merely because the
+// writer finished and closed the handle.
+func TestScanDownloadDirSeesFileWrittenByAnotherProcess(t *testing.T) {
+	if os.Getenv("RAKKO_DL_HELPER_PROCESS") == "1" {
+		return
+	}
+	dir := t.TempDir()
+	partial := filepath.Join(dir, "x.bin.crdownload")
+	release := partial + ".release"
+	exe := os.Args[0]
+	if !filepath.IsAbs(exe) {
+		if wd, err := os.Getwd(); err == nil {
+			exe = filepath.Join(wd, exe)
+		}
+	}
+	var out bytes.Buffer
+	cmd := exec.Command(exe, "-test.run=^TestDownloadScanWriterHelperProcess$", "-test.v")
+	cmd.Env = append(os.Environ(), "RAKKO_DL_HELPER_PROCESS=1", "RAKKO_DL_HELPER_FILE="+partial)
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = os.WriteFile(release, []byte("go"), 0o644)
+		_ = cmd.Wait()
+	}()
+
+	const target = 1 * 1024 * 1024
+	var got int64
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		files, err := scanDownloadDir(dir, time.Now())
+		if err == nil {
+			for _, f := range files {
+				if f.done > got {
+					got = f.done
+				}
+			}
+		}
+		if got >= target {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if target > got {
+		t.Fatalf("scan saw %d bytes of a file another process has written past %d bytes; writer output: %s", got, target, out.String())
+	}
+}
+
+// TestDownloadScanWriterHelperProcess is the child-process writer for
+// TestScanDownloadDirSeesFileWrittenByAnotherProcess. Without the env
+// marker it does nothing, so ordinary test runs skip it. It writes 2 MiB
+// in 64 KiB chunks, then holds the file open until the release file
+// appears beside it.
+func TestDownloadScanWriterHelperProcess(t *testing.T) {
+	if os.Getenv("RAKKO_DL_HELPER_PROCESS") != "1" {
+		return
+	}
+	path := os.Getenv("RAKKO_DL_HELPER_FILE")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	chunk := make([]byte, 64*1024)
+	for range 32 {
+		if _, err := f.Write(chunk); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path + ".release"); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A browser that pauses (or loses the network) stops writing for good
+// stretches: after a minute without growth the partial no longer counts
+// as a download in flight, however fresh the scan still finds it. When
+// it grows again it comes back, and when it finally finishes the
+// completion notice still fires: the scan kept tracking it throughout.
+func TestDownloadsModuleForgetsAStalledPartialAndStillNoticesItsFinish(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	temp := filepath.Join(dir, "movie.bin.crdownload")
+	target := filepath.Join(dir, "movie.bin")
+	current := []downloadFile{{
+		temp: temp, name: "movie.bin", target: target, done: 1024, mod: now,
+	}}
+	a := &shelf{settings: settings.Default()}
+	m := &downloadsModule{
+		host: a, dir: func() (string, error) { return dir, nil },
+		scan: func(string, time.Time) ([]downloadFile, error) {
+			out := make([]downloadFile, len(current))
+			copy(out, current)
+			return out, nil
+		},
+		allowed: func() bool { return true },
+		now:     time.Now, prev: map[string]downloadFile{},
+	}
+	a.dl = m
+
+	m.tick(now)
+	if !m.active() || !a.downloadRunning() {
+		t.Fatalf("a fresh download is not running: items=%+v", m.items)
+	}
+	m.tick(now.Add(61 * time.Second))
+	if len(m.items) != 0 || a.downloadRunning() {
+		t.Fatalf("a partial stalled for 61s still runs: items=%+v", m.items)
+	}
+
+	current[0].done = 2048
+	m.tick(now.Add(62 * time.Second))
+	if !m.active() {
+		t.Fatalf("the resumed download did not come back: %+v", m.items)
+	}
+
+	if err := os.WriteFile(target, []byte("done"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	current = nil
+	m.tick(now.Add(63 * time.Second))
+	found := false
+	for _, ev := range a.live.queued {
+		if ev.kind == liveDownloadDone && len(ev.paths) == 1 && ev.paths[0] == target {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("finishing the stalled download posted no notice: queued=%+v", a.live.queued)
+	}
+}
+
+// The first scan to see a partial uses the file's own modification time
+// as the last-growth moment: a leftover that stopped growing five
+// minutes ago (inside the day-long scan window) must not light the
+// wings for a minute before being forgotten.
+func TestDownloadsModuleIgnoresAPartialThatStoppedGrowingBeforeItWasSeen(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	partial := filepath.Join(dir, "old.bin.crdownload")
+	writePartial(t, partial, 4096)
+	touchPartial(t, partial, now.Add(-5*time.Minute))
+
+	a := &shelf{settings: settings.Default()}
+	m := &downloadsModule{
+		host: a, dir: func() (string, error) { return dir, nil }, scan: scanDownloadDir,
+		allowed: func() bool { return true },
+		now:     time.Now, prev: map[string]downloadFile{},
+	}
+	m.tick(now)
+	if len(m.items) != 0 {
+		t.Fatalf("a partial idle since before the first scan is shown: %+v", m.items)
+	}
+}
+
+// The rate is the growth between two scans, smoothed by half against
+// the previous rate so a browser's chunked writes do not make it jump:
+// 0, then +1 MiB in a second, then +2 MiB in a second reads 1 MiB/s and
+// then 1.5 MiB/s.
+func TestDownloadsModuleRateIsSmoothedGrowthPerSecond(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	temp := filepath.Join(dir, "movie.bin.crdownload")
+	done := int64(0)
+	a := &shelf{settings: settings.Default()}
+	m := &downloadsModule{
+		host: a, dir: func() (string, error) { return dir, nil },
+		scan: func(string, time.Time) ([]downloadFile, error) {
+			return []downloadFile{{
+				temp: temp, name: "movie.bin", target: filepath.Join(dir, "movie.bin"),
+				done: done, mod: now,
+			}}, nil
+		},
+		allowed: func() bool { return true },
+		now:     time.Now, prev: map[string]downloadFile{},
+	}
+
+	m.tick(now)
+	if len(m.items) != 1 || m.items[0].rate != 0 {
+		t.Fatalf("first scan rate = %+v, want one item at rate 0", m.items)
+	}
+	done = 1 * 1024 * 1024
+	m.tick(now.Add(time.Second))
+	if len(m.items) != 1 {
+		t.Fatalf("second scan items = %+v", m.items)
+	}
+	if got, want := m.items[0].rate, float64(1024*1024); got != want {
+		t.Fatalf("rate after 1 MiB in 1s = %v, want %v", got, want)
+	}
+	done = 3 * 1024 * 1024
+	m.tick(now.Add(2 * time.Second))
+	if len(m.items) != 1 {
+		t.Fatalf("third scan items = %+v", m.items)
+	}
+	if got, want := m.items[0].rate, 1.5*1024*1024; got != want {
+		t.Fatalf("rate after +2 MiB in 1s = %v, want %v (0.5*1 + 0.5*2 MiB/s)", got, want)
 	}
 }
