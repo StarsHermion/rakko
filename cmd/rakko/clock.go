@@ -361,6 +361,12 @@ func (a *shelf) clockAlarmFree() bool {
 	return a.clock != nil && a.clock.alarmUp() && !a.visible
 }
 
+// timerWingsShown reports whether the countdown's wings are the shape to
+// draw: while it runs or is paused and the pointer rests on the notch.
+func (a *shelf) timerWingsShown() bool {
+	return a.peeking && !a.visible && a.clock != nil && a.clock.timerWingsUp()
+}
+
 // clockAlarmUp reports whether the alert is the shape to draw now. An
 // active approval card shows first; the alert returns once it is answered.
 func (a *shelf) clockAlarmUp(now time.Time) bool {

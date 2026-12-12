@@ -415,14 +415,15 @@ func TestHomeClockUsesTheSystemHourCycle(t *testing.T) {
 }
 
 // TestClockPeekShapeKinds proves the closed shell picks the countdown's
-// wings while it runs and its 时间到 card once the deadline passes.
+// wings only while hovering, and its 时间到 card unhovered once the
+// deadline passes.
 func TestClockPeekShapeKinds(t *testing.T) {
 	a := liveShelf()
 	now := time.Date(2026, 11, 11, 9, 41, 0, 0, time.Local)
 	m := newClockModule(a)
 	m.now = func() time.Time { return now }
 	a.clock = m
-	a.peeking, a.peekProgress, a.peekFrom = true, 1, 1
+	a.peeking, a.peekProgress, a.peekFrom = false, 1, 1
 	view := ui.NewTester(a.view, 500, 130)
 	view.Frame()
 	view.Frame()
@@ -432,10 +433,22 @@ func TestClockPeekShapeKinds(t *testing.T) {
 	m.startTimer(now, 5*time.Minute)
 	view.Frame()
 	view.Frame()
-	if a.fx.peekKind != peekTimerWings {
-		t.Fatalf("running kind = %d, want timer wings", a.fx.peekKind)
+	if a.fx.peekKind == peekTimerWings {
+		t.Fatalf("unhovered running kind = %d, want no timer wings until hover", a.fx.peekKind)
 	}
+	a.peeking = true
+	view.Frame()
+	view.Frame()
+	if a.fx.peekKind != peekTimerWings {
+		t.Fatalf("hovered running kind = %d, want timer wings", a.fx.peekKind)
+	}
+	a.peeking = false
 	m.finish(now)
+	aw, ah := a.timerAlarmSize()
+	if w, h := a.peekSize(); w != aw || h != ah {
+		t.Fatalf("unhovered alert peekSize %.0fx%.0f, want %.0fx%.0f", w, h, aw, ah)
+	}
+	a.peeking = true
 	view.Frame()
 	view.Frame()
 	if a.fx.peekKind != peekAlarm {

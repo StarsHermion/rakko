@@ -3,9 +3,10 @@ package main
 // Realtime activities on the notch: charging, headphones and downloads.
 // They share one queue of transient events (one at a time, arrival order)
 // that take over the peek shape and hand it back afterwards. A download in
-// progress is not an event: it holds the wings for as long as it runs and
-// outranks playing music. The shell itself (notch, peek, expansion) is
-// untouched; this file only decides which shape is shown and what it says.
+// progress is not an event: its wings show only while the pointer rests
+// on the notch, outranking playing music then. The shell itself (notch,
+// peek, expansion) is untouched; this file only decides which shape is
+// shown and what it says.
 //
 // Queue rules, unit-tested:
 //   - one event at a time, in arrival order;
@@ -594,7 +595,7 @@ func (a *shelf) liveAllow() bool {
 // liveUp reports whether a live activity currently occupies the peek
 // shape, for the mouse gate. It does not advance the queue.
 func (a *shelf) liveUp() bool {
-	return a.live.shown || a.downloadRunning()
+	return a.live.shown
 }
 
 // liveClickable reports whether the drawn shape is a capsule whose click
@@ -628,10 +629,15 @@ type downloadProgress struct {
 	count int // further downloads beyond the newest
 }
 
-// downloadRunning reports whether a download currently owns the wings.
+// downloadRunning reports whether a download is in flight.
 func (a *shelf) downloadRunning() bool {
 	return a.dl != nil && a.dl.active() && !a.visible && a.settings.LiveActivities.Downloads
 }
+
+// downloadWingsUp reports whether the running download's wings are the
+// shape to draw: only while the pointer rests on the notch, as the
+// now-playing wings do.
+func (a *shelf) downloadWingsUp() bool { return a.peeking && a.downloadRunning() }
 
 // liveShapeForDownload is the wings box for a running download.
 func (a *shelf) downloadShape() (w, h float32) {

@@ -682,8 +682,9 @@ func (a *shelf) timerWingsSize() (w, h float32) {
 	return baseW + 2*float32(a.liveWingW()), baseH + npWingsBody
 }
 
-// timerWings draws the running countdown in the closed notch: a ring on
-// the left, the remaining time on the right. Paused dims both.
+// timerWings draws the countdown (running or paused) in the closed notch
+// while the pointer rests on it: a ring on the left, the remaining time
+// on the right. Paused dims both.
 func (a *shelf) timerWings(c *ui.Context, shellW, shellH, k float32) {
 	m := a.clock
 	if m == nil {

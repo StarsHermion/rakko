@@ -549,3 +549,31 @@ func TestIslandSheetShowsDownloadChip(t *testing.T) {
 		t.Fatal("the overview shows the band chips")
 	}
 }
+
+// In the island style a running download must not take the idle picture
+// capsule down: unhovered, none of the shell-covering terms in
+// island_idle.go's visibility guards fires, so at idle size the picture
+// stays. Hovering is what brings the download wings up.
+func TestIslandIdleCapsuleStaysForUnhoveredDownload(t *testing.T) {
+	a := islandShelf(true, settings.ShellStyleIsland)
+	a.settings.LiveActivities.Downloads = true
+	a.dl = &downloadsModule{host: a, items: []downloadFile{{name: "a.zip", done: 42, total: 100}}}
+	if !a.island {
+		t.Fatal("the fixture shelf is not in island style")
+	}
+	if !a.downloadRunning() {
+		t.Fatal("the fixture download is not running")
+	}
+	if a.downloadWingsUp() {
+		t.Fatal("download wings up without a hover")
+	}
+	if a.peeking || a.apps.on || a.fx.peekK > 0.01 || a.fb.drawn || a.fb.retracting ||
+		a.liveUp() || a.clockAlarmFree() || a.sysmonWingsUp() || a.dragging || a.pointerDrag || a.islandDrag {
+		t.Fatalf("a shell-covering term fires for an unhovered download: liveUp=%v peeking=%v peekK=%.2f",
+			a.liveUp(), a.peeking, a.fx.peekK)
+	}
+	a.peeking = true
+	if !a.downloadWingsUp() {
+		t.Fatal("hovered download wings are not up")
+	}
+}

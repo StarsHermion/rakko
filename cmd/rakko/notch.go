@@ -125,7 +125,6 @@ func (a *shelf) shellVisibleOnNotch(now time.Time) bool {
 		a.peeking || a.peekProgress > 0.01 || a.fx.peek || a.fx.peekK > 0.002 ||
 		a.fb.drawn || a.fb.retracting || a.capsuleUp(now) ||
 		a.appsModeOn() || a.liveUp() || a.clockAlarmFree() ||
-		(a.clock != nil && a.clock.timerWingsUp()) ||
 		a.sysmonWingsUp() ||
 		a.pinReturning || a.petReturning || (a.dragging && !a.ownDrag)
 }
@@ -135,7 +134,7 @@ func (a *shelf) shellVisibleOnNotch(now time.Time) bool {
 // needs the springs' overshoot room: the fold never overshoots.
 func (a *shelf) closedPeekOut(now time.Time) bool {
 	return a.peeking || a.appsModeOn() || a.capsuleUp(now) || a.liveUp() ||
-		a.clockAlarmFree() || (a.clock != nil && a.clock.timerWingsUp()) ||
+		a.clockAlarmFree() ||
 		a.sysmonWingsUp() ||
 		a.pinReturning || a.petReturning
 }
@@ -900,9 +899,10 @@ func (a *shelf) peekSize() (w, h float32) {
 		return a.appsSize()
 	}
 	// Charging, headphones and a finished download take the notch while
-	// their words are up; a running download holds the wings below them.
-	// The countdown's 时间到 card outranks every notice but an approval
-	// card, and its wings outrank playing music behind a download.
+	// their words are up; a running download's wings show below them only
+	// while the pointer rests on the notch. The countdown's 时间到 card
+	// outranks every notice but an approval card, and its wings (also
+	// hover-only) outrank playing music behind a download.
 	if ev, ok := a.liveNow(now, a.liveAllow() && !a.clockAlarmFree()); ok {
 		if ev.kind == liveAgentAsk || !a.clockAlarmUp(now) {
 			return a.liveShape(ev)
@@ -911,10 +911,10 @@ func (a *shelf) peekSize() (w, h float32) {
 	if a.clockAlarmUp(now) {
 		return a.timerAlarmSize()
 	}
-	if a.downloadRunning() {
+	if a.downloadWingsUp() {
 		return a.downloadShape()
 	}
-	if a.clock != nil && a.clock.timerWingsUp() && !a.visible {
+	if a.timerWingsShown() {
 		return a.timerWingsSize()
 	}
 	if a.sysmonWingsUp() && !a.peeking {

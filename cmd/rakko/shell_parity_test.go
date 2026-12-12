@@ -61,12 +61,12 @@ func flushToolsLayoutOnCleanup(t *testing.T, shelves ...*shelf) {
 	})
 }
 
-// TestClosedCountdownShowsItsWings: the manual promises the running (and
-// paused) countdown on the closed notch: a ring in the left wing and the
-// remaining time in the right one. peekView() has always drawn them, but
-// the shell only springs open (peekK) when peekTarget asks for it, and the
-// timer was missing from that list — the wings were sized by peekSize()
-// (so the native strip grew) and never painted.
+// TestClosedCountdownShowsItsWings: the running (and paused) countdown
+// shows a ring in the left wing and the remaining time in the right one
+// only while the pointer rests on the closed notch, like the music
+// wings: peekTarget asks for it through peeking alone, so an unhovered
+// countdown leaves the shell at its idle size, and moving away folds
+// it back to that size (the frameHold regression of clue #30).
 func TestClosedCountdownShowsItsWings(t *testing.T) {
 	a := parityWindow()
 	a.clock = newClockModule(a)
@@ -74,7 +74,7 @@ func TestClosedCountdownShowsItsWings(t *testing.T) {
 	a.modules = []module{a.clock}
 	view := ui.NewTester(a.view, 640, 200)
 	view.Frame() // the idle frame the wings grow out of
-	_, baseH := a.anchorSize()
+	baseW, baseH := a.anchorSize()
 	if a.fx.peekK != 0 {
 		t.Fatalf("the idle shell already peeks at %.2f", a.fx.peekK)
 	}
@@ -83,18 +83,160 @@ func TestClosedCountdownShowsItsWings(t *testing.T) {
 		view.Frame()
 		view.Advance(16 * time.Millisecond)
 	}
-	if a.fx.peekK < 0.99 {
-		t.Fatalf("the closed notch never opened for the countdown: peekK=%.2f", a.fx.peekK)
+	if a.fx.peekK >= 0.01 {
+		t.Fatalf("the unhovered countdown opened the closed shell: peekK=%.2f", a.fx.peekK)
 	}
-	if a.fx.h <= baseH {
+	if _, ok := view.Find("5:00"); ok {
+		t.Fatalf("the unhovered countdown drew its wings: %v", view.Texts())
+	}
+
+	a.peeking = true
+	for range 80 {
+		view.Frame()
+		view.Advance(16 * time.Millisecond)
+	}
+	if 0.99 > a.fx.peekK {
+		t.Fatalf("the closed notch never opened for the hovered countdown: peekK=%.2f", a.fx.peekK)
+	}
+	if a.fx.peekKind != peekTimerWings {
+		t.Fatalf("hovered countdown kind = %d, want timer wings", a.fx.peekKind)
+	}
+	if baseH >= a.fx.h {
 		t.Fatalf("the shell did not grow past the anchor's %.0f: h=%.1f", baseH, a.fx.h)
 	}
 	wantW, _ := a.timerWingsSize()
-	if a.fx.w < wantW-1 {
+	if wantW-1 > a.fx.w {
 		t.Fatalf("the shell is %.1f wide, the wings need %.1f", a.fx.w, wantW)
 	}
 	if _, ok := view.Find("5:00"); !ok {
 		t.Fatalf("the wings did not draw the remaining time: %v", view.Texts())
+	}
+
+	a.peeking = false
+	for range 80 {
+		view.Frame()
+		view.Advance(16 * time.Millisecond)
+	}
+	if a.fx.peekK > 0.01 {
+		t.Fatalf("the shell stayed open after the hover left: peekK=%.2f", a.fx.peekK)
+	}
+	if a.fx.h > baseH+1 || a.fx.w > baseW+1 {
+		t.Fatalf("the shell did not fold back to its idle size %.0fx%.0f: %.1fx%.1f", baseW, baseH, a.fx.w, a.fx.h)
+	}
+}
+
+// Download and countdown wings are hover-only, like the music wings:
+// unhovered they neither size the shell nor appear in its predicates,
+// hovered they take the peek shape (download first), and the resident
+// sysmon wings show through them. The one-shot notices (the countdown
+// alert, a finished download) still take the shell unhovered.
+func TestDownloadAndCountdownWingsShowOnlyOnHover(t *testing.T) {
+	a := parityWindow()
+	now := time.Now()
+	a.dl = &downloadsModule{host: a, items: []downloadFile{{
+		temp: "/tmp/movie.bin.crdownload", name: "movie.bin", target: "/tmp/movie.bin",
+		done: 1024, mod: now, rate: 512 * 1024,
+	}}}
+	a.clock = newClockModule(a)
+	a.clock.playSound = func() {}
+	view := ui.NewTester(a.view, 640, 200)
+
+	if !a.downloadRunning() {
+		t.Fatal("the fixture download is not running")
+	}
+	dw, dh := a.downloadShape()
+	if w, h := a.peekSize(); w == dw && h == dh {
+		t.Fatalf("unhovered download sized the shell to its wings: %.0fx%.0f", w, h)
+	}
+	if a.shellVisibleOnNotch(now) || a.closedPeekOut(now) || a.overlayWanted() {
+		t.Fatalf("unhovered download holds the shell out: visible=%v peekOut=%v overlay=%v",
+			a.shellVisibleOnNotch(now), a.closedPeekOut(now), a.overlayWanted())
+	}
+	view.Frame()
+	view.Frame()
+	if a.fx.peekKind == peekDownload {
+		t.Fatal("unhovered download kind is peekDownload")
+	}
+
+	// With the resident sysmon wings on, the unhovered download no
+	// longer preempts them (it did when it held the wings itself).
+	a.sysmon = &sysmonModule{host: a}
+	a.settings.SysMon.WingsEnabled = true
+	if !a.sysmonWingsShown() {
+		t.Fatal("sysmon wings hidden behind an unhovered download")
+	}
+	sw, sh := a.sysmonWingsSize()
+	if w, h := a.peekSize(); w != sw || h != sh {
+		t.Fatalf("unhovered download preempts sysmon wings: peekSize %.0fx%.0f, want sysmon wings %.0fx%.0f", w, h, sw, sh)
+	}
+
+	a.peeking = true
+	if w, h := a.peekSize(); w != dw || h != dh {
+		t.Fatalf("hovered peekSize %.0fx%.0f, want downloadShape %.0fx%.0f", w, h, dw, dh)
+	}
+	view.Frame()
+	view.Frame()
+	if a.fx.peekKind != peekDownload {
+		t.Fatalf("hovered download kind = %d, want peekDownload", a.fx.peekKind)
+	}
+	a.peeking = false
+
+	a.clock.startTimer(now, 5*time.Minute)
+	if w, h := a.peekSize(); w != sw || h != sh {
+		t.Fatalf("unhovered countdown+download peekSize %.0fx%.0f, want sysmon wings through them", w, h)
+	}
+	a.peeking = true
+	if w, h := a.peekSize(); w != dw || h != dh {
+		t.Fatalf("download+countdown hover peekSize %.0fx%.0f, want download wings first", w, h)
+	}
+	a.dl.items = nil
+	tw, th := a.timerWingsSize()
+	if w, h := a.peekSize(); w != tw || h != th {
+		t.Fatalf("hovered countdown peekSize %.0fx%.0f, want timer wings %.0fx%.0f", w, h, tw, th)
+	}
+	a.clock.pauseTimer(now)
+	if w, h := a.peekSize(); w != tw || h != th {
+		t.Fatalf("paused countdown peekSize %.0fx%.0f, want timer wings", w, h)
+	}
+	a.peeking = false
+	if a.timerWingsShown() {
+		t.Fatal("an unhovered paused countdown shows its wings")
+	}
+}
+
+// The alert and the finished-download notice are one-shot takes of the
+// closed shell: they appear unhovered, and the notice folds away after
+// its hold.
+func TestNoticesStillShowUnhovered(t *testing.T) {
+	a := parityShelf()
+	now := time.Now()
+	a.clock = newClockModule(a)
+	a.clock.playSound = func() {}
+	a.clock.startTimer(now, time.Minute)
+	a.clock.finish(now)
+	aw, ah := a.timerAlarmSize()
+	if w, h := a.peekSize(); w != aw || h != ah {
+		t.Fatalf("countdown alert peekSize %.0fx%.0f unhovered, want %.0fx%.0f", w, h, aw, ah)
+	}
+	if !a.closedPeekOut(now) {
+		t.Fatal("the countdown alert does not hold the closed shell out")
+	}
+	a.clock.stopTimer(now)
+
+	a.pushDownloaded([]string{"/tmp/movie.bin"}, now)
+	ev, ok := a.liveNow(now, true)
+	if !ok || ev.kind != liveDownloadDone {
+		t.Fatalf("completion notice = %+v ok=%v", ev, ok)
+	}
+	cw, ch := a.liveShape(ev)
+	if w, h := a.peekSize(); w != cw || h != ch {
+		t.Fatalf("completion peekSize %.0fx%.0f unhovered, want capsule %.0fx%.0f", w, h, cw, ch)
+	}
+	if _, ok := a.liveNow(now.Add(30*time.Second), true); ok {
+		t.Fatal("the completion notice outlived its hold")
+	}
+	if w, h := a.peekSize(); w == cw && h == ch {
+		t.Fatalf("the completion capsule still sizes the shell after its hold: %.0fx%.0f", w, h)
 	}
 }
 

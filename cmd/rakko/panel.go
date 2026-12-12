@@ -559,18 +559,12 @@ func (a *shelf) view(c *ui.Context) {
 		c.After(max(a.live.until.Sub(now), 0) + 10*time.Millisecond)
 	}
 	alarmUp := a.clockAlarmUp(now)
-	downloadUp := a.downloadRunning()
 	openTarget, peekTarget := float32(0), float32(0)
 	if a.visible {
 		openTarget = 1
 	}
-	// The countdown's wings own the closed notch while it runs, as the
-	// manual promises: peekSize() answers their box and peekView() draws
-	// them, so the shell has to be open (peekTarget) for either to show.
-	// A download's wings already ask for it through downloadUp.
-	timerUp := a.clock != nil && a.clock.timerWingsUp()
 	sysmonUp := a.sysmonWingsUp()
-	if a.peeking || a.apps.on || capsule || liveUp || alarmUp || downloadUp || timerUp || sysmonUp {
+	if a.peeking || a.apps.on || capsule || liveUp || alarmUp || sysmonUp {
 		peekTarget = 1
 	}
 	// Keep one native drop target across all states. The transparent root does
@@ -1911,11 +1905,11 @@ func (a *shelf) peekView(c *ui.Context, shellW, shellH, openK, peekK, shake floa
 			}
 		case a.apps.on:
 			kind = peekApps
-		case a.downloadRunning():
+		case a.downloadWingsUp():
 			kind = peekDownload
-		case a.clock != nil && a.clock.timerWingsUp():
-			// The countdown's wings outrank a loaded track: both its
-			// sides are the timer while it runs.
+		case a.timerWingsShown():
+			// The countdown's wings outrank a loaded track while
+			// hovering: both its sides are the timer.
 			kind = peekTimerWings
 		case a.sysmonWingsUp() && !a.peeking:
 			kind = peekSysmonWings
@@ -1958,7 +1952,7 @@ func (a *shelf) peekView(c *ui.Context, shellW, shellH, openK, peekK, shake floa
 		clip.Children(func() { a.timerAlarmView(c, pw, ph, peekK) })
 		return
 	case peekTimerWings:
-		if a.clock == nil || !a.clock.timerWingsUp() {
+		if !a.timerWingsShown() {
 			return
 		}
 		pw, ph := a.timerWingsSize()
@@ -1976,7 +1970,7 @@ func (a *shelf) peekView(c *ui.Context, shellW, shellH, openK, peekK, shake floa
 		clip.Children(func() { a.sysmonWings(c, pw, ph, peekK) })
 		return
 	case peekDownload:
-		if !a.downloadRunning() {
+		if !a.downloadWingsUp() {
 			return
 		}
 		pw, ph := a.downloadShape()

@@ -251,13 +251,11 @@ func (a *shelf) sysmonWingsUp() bool {
 }
 
 // sysmonWingsShown reports whether resting sysmon wings are the active
-// closed-shell view (not preempted by hover peek, app switcher, live notices,
-// alarms, downloads, or timer wings).
+// closed-shell view (not preempted by hover peek, app switcher, live
+// notices, or alarms). Downloads and the countdown show their wings
+// only while hovering, when peeking already preempts these.
 func (a *shelf) sysmonWingsShown() bool {
-	if !a.sysmonWingsUp() || a.peeking || a.appsModeOn() || a.liveUp() || a.clockAlarmFree() || a.downloadRunning() {
-		return false
-	}
-	if a.clock != nil && a.clock.timerWingsUp() {
+	if !a.sysmonWingsUp() || a.peeking || a.appsModeOn() || a.liveUp() || a.clockAlarmFree() {
 		return false
 	}
 	return true

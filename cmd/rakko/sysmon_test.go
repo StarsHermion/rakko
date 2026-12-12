@@ -537,14 +537,21 @@ func TestSysMonWingsPriorityAndFit(t *testing.T) {
 		t.Fatalf("after hover restore peekKind = %v, want peekSysmonWings", a.fx.peekKind)
 	}
 
-	// Higher-priority states preempt sysmon wings and restore cleanly when cleared.
+	// A running countdown preempts sysmon wings only while hovering;
+	// unhovered, the resident sysmon wings show through it.
 	a.registerClockModules()
 	a.clock.now = func() time.Time { return *now }
 	a.clock.startTimer(*now, 5*time.Minute)
 	v.Frame()
-	if a.fx.peekKind != peekTimerWings {
-		t.Fatalf("timer preemption kind = %v, want peekTimerWings", a.fx.peekKind)
+	if a.fx.peekKind != peekSysmonWings {
+		t.Fatalf("unhovered timer kind = %v, want peekSysmonWings", a.fx.peekKind)
 	}
+	a.peeking = true
+	v.Frame()
+	if a.fx.peekKind != peekTimerWings {
+		t.Fatalf("hovered timer preemption kind = %v, want peekTimerWings", a.fx.peekKind)
+	}
+	a.peeking = false
 	a.clock.stopTimer(*now)
 	v.Frame()
 	if a.fx.peekKind != peekSysmonWings {
@@ -563,7 +570,9 @@ func TestSysMonWingsPriorityAndFit(t *testing.T) {
 	}
 
 	// Settled shell covers resting sysmon wings even when peekProgress == 0,
-	// and sysmonWingsShown yields when App Switcher or timer is active.
+	// and sysmonWingsShown yields when the App Switcher is active. A
+	// running download (like the countdown above) shows through
+	// unhovered, because its wings are hover-only too.
 	a.peeking, a.peekProgress = false, 0
 	sw, _ := a.sysmonWingsSize()
 	if gotW, _, _, gotOpenK := a.settledShell(); gotW != sw || gotOpenK != 0 {
@@ -577,6 +586,14 @@ func TestSysMonWingsPriorityAndFit(t *testing.T) {
 		t.Fatal("sysmonWingsShown = true while appsModeOn is active")
 	}
 	a.apps.on = false
+	a.dl = &downloadsModule{host: a, items: []downloadFile{{name: "a.zip", done: 42, total: 100}}}
+	if !a.downloadRunning() {
+		t.Fatal("the fixture download is not running")
+	}
+	if !a.sysmonWingsShown() {
+		t.Fatal("sysmonWingsShown = false behind an unhovered download")
+	}
+	a.dl = nil
 	a.peekProgress = 1
 
 	// Stress values fit + zero overlap with Mac center notch cutout.

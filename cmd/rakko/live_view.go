@@ -130,8 +130,9 @@ func liveRoundPath(x, y, w, h, r float32) *ui.Path {
 
 // downloadWings draws a running download: the blue ring with a down arrow
 // (percent inside a determinate arc, a spinning arc when the browser hides
-// the total) and the number or megabytes on the right, plus +N when more
-// downloads run behind the newest.
+// the total), the smoothed rate beside the ring when it is known, and the
+// number or megabytes on the right, plus +N when more downloads run
+// behind the newest.
 func (a *shelf) downloadWings(c *ui.Context, shellW, shellH, k float32, dl downloadProgress) {
 	f := dl.file
 	row := ui.Row(c.Key("live-download")).Width(shellW).Height(shellH).
@@ -139,28 +140,35 @@ func (a *shelf) downloadWings(c *ui.Context, shellW, shellH, k float32, dl downl
 		AlignItems(ui.Center).Justify(ui.SpaceBetween).
 		Opacity(min(max(k*k, 0), 1)).Label(downloadLabel(loc(c), dl))
 	row.Children(func() {
-		ring := ui.Box(c.Key("live-dl-ring")).Size(20, 20)
-		spin := float32(0)
-		if f.total <= 0 {
-			spin = ring.Loop("live-dl-spin", time.Second, ui.Linear)
-		}
-		ring.Draw(func(p *ui.Painter, r ui.Rect) {
-			cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, float32(7.5)
-			var track ui.Path
-			track.Circle(cx, cy, rad)
-			p.StrokePath(&track, 2.2, ui.RGBA(255, 255, 255, 0.16))
-			if f.total > 0 {
-				frac := min(max(float32(f.done)/float32(f.total), 0), 1)
-				liveArc(p, cx, cy, rad, 0.75, frac, 2.2, liveBlue)
-			} else {
-				// The design rotates a 28% arc from the top.
-				liveArc(p, cx, cy, rad, spin, 0.28, 2.2, liveBlue)
+		left := ui.Row(c.Key("live-dl-left")).Gap(6).AlignItems(ui.Center)
+		left.Children(func() {
+			ring := ui.Box(c.Key("live-dl-ring")).Size(20, 20)
+			spin := float32(0)
+			if 0 >= f.total {
+				spin = ring.Loop("live-dl-spin", time.Second, ui.Linear)
 			}
-			// The down arrow stays upright inside the ring.
-			var arrow ui.Path
-			arrow.MoveTo(cx, cy-3.6).LineTo(cx, cy+3.4)
-			arrow.MoveTo(cx-2.6, cy+1).LineTo(cx, cy+3.6).LineTo(cx+2.6, cy+1)
-			p.StrokePath(&arrow, 1.5, ink)
+			ring.Draw(func(p *ui.Painter, r ui.Rect) {
+				cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, float32(7.5)
+				var track ui.Path
+				track.Circle(cx, cy, rad)
+				p.StrokePath(&track, 2.2, ui.RGBA(255, 255, 255, 0.16))
+				if f.total > 0 {
+					frac := min(max(float32(f.done)/float32(f.total), 0), 1)
+					liveArc(p, cx, cy, rad, 0.75, frac, 2.2, liveBlue)
+				} else {
+					// The design rotates a 28% arc from the top.
+					liveArc(p, cx, cy, rad, spin, 0.28, 2.2, liveBlue)
+				}
+				// The down arrow stays upright inside the ring.
+				var arrow ui.Path
+				arrow.MoveTo(cx, cy-3.6).LineTo(cx, cy+3.4)
+				arrow.MoveTo(cx-2.6, cy+1).LineTo(cx, cy+3.6).LineTo(cx+2.6, cy+1)
+				p.StrokePath(&arrow, 1.5, ink)
+			})
+			if f.rate > 0 {
+				ui.Text(c, downloadMegabytes(int64(f.rate))+"/s").SingleLine().FontSize(10.5).
+					FontWeight(500).FontFeatures("tnum").TextColor(ink2)
+			}
 		})
 		right := ui.Row(c.Key("live-dl-right")).Gap(6).AlignItems(ui.Center)
 		right.Children(func() {
@@ -168,8 +176,8 @@ func (a *shelf) downloadWings(c *ui.Context, shellW, shellH, k float32, dl downl
 				ui.Text(c, downloadPercent(f)).SingleLine().FontSize(13).FontWeight(600).
 					FontFeatures("tnum").TextAlign(ui.End).MinWidth(32).TextColor(ink)
 			} else {
-				ui.Text(c, downloadMegabytes(f.done)).SingleLine().FontSize(10.5).FontWeight(500).
-					FontFeatures("tnum").TextAlign(ui.End).TextColor(ink2)
+				ui.Text(c, downloadMegabytes(f.done)).SingleLine().FontSize(13).FontWeight(600).
+					FontFeatures("tnum").TextAlign(ui.End).MinWidth(32).TextColor(ink)
 			}
 			if dl.count > 0 {
 				ui.Text(c, fmt.Sprintf("+%d", dl.count)).SingleLine().FontSize(10.5).
