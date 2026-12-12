@@ -185,6 +185,9 @@ func (a *shelf) downloadWings(c *ui.Context, shellW, shellH, k float32, dl downl
 			}
 		})
 	})
+	if row.Clicked() {
+		a.show(false)
+	}
 }
 
 // headphoneKey identifies one cached icon: the device and the part drawn.

@@ -715,6 +715,9 @@ func (a *shelf) timerWings(c *ui.Context, shellW, shellH, k float32) {
 		ui.Text(c, remain).SingleLine().FontSize(13).FontWeight(600).
 			FontFeatures("tnum").TextColor(textCol)
 	})
+	if row.Clicked() {
+		a.show(false)
+	}
 }
 
 // timerAlarmSize is the unanswered alert's shell: a 360pt card (never

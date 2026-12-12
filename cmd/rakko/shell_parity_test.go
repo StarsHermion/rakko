@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rakko/internal/settings"
+	"rakko/locales"
 )
 
 // parityShelf is a closed shelf with the hardware notch's measured box. A
@@ -400,4 +401,91 @@ func TestCountdownReadingAsksForAFrameEachSecond(t *testing.T) {
 	if a.clock.lastPaint == first {
 		t.Fatalf("the reading stayed on %q across the next second", first)
 	}
+}
+
+// TestDownloadAndCountdownWingClicksOpenPanel: a press delivered to the
+// hover wings' own window must open the panel — the wing rows carry
+// Clicked -> show(false), so the press opens even when the island press
+// path cannot claim it (the press travelled a few points, or landed
+// while the wings were still growing past it). Already open, show()
+// returns at once: the page never switches (the Mac notch style's
+// behaviour, where the press-down already opened the panel).
+func TestDownloadAndCountdownWingClicksOpenPanel(t *testing.T) {
+	settle := func(view *ui.Tester) {
+		for range 80 {
+			view.Frame()
+			view.Advance(16 * time.Millisecond)
+		}
+	}
+	clickRow := func(t *testing.T, a *shelf, view *ui.Tester, r ui.Rect, what string) {
+		t.Helper()
+		for _, p := range []struct {
+			name string
+			x, y float32
+		}{
+			{"left wing", r.X + liveWingPad + 10, r.Y + r.H/2},
+			{"centre", r.X + r.W/2, r.Y + r.H/2},
+			{"right wing", r.X + r.W - liveWingPad - 10, r.Y + r.H/2},
+		} {
+			a.visible, a.focusMode, a.progress = false, false, 0
+			view.Frame()
+			view.ClickAt(p.x, p.y)
+			if !a.visible {
+				t.Fatalf("a press on the %s (%s) did not open the panel", what, p.name)
+			}
+			if a.tab != pageTray || a.currentLevel() != 1 {
+				t.Fatalf("a press on the %s (%s) landed on %s (level %d): want the search bar",
+					what, p.name, a.tab, a.currentLevel())
+			}
+		}
+	}
+
+	// Download wings.
+	a := parityShelf()
+	now := time.Now()
+	a.dl = &downloadsModule{host: a, items: []downloadFile{{
+		temp: "/tmp/movie.bin.crdownload", name: "movie.bin", target: "/tmp/movie.bin",
+		done: 512, total: 1024, mod: now, rate: 512 * 1024,
+	}}}
+	view := ui.NewTester(a.view, 640, 200)
+	view.SetLocale("zh-Hans")
+	a.peeking = true
+	settle(view)
+	if a.fx.peekKind != peekDownload {
+		t.Fatalf("hovered download kind = %d, want peekDownload", a.fx.peekKind)
+	}
+	dlLabel := locales.In("zh-Hans").DownloadWings("movie.bin", downloadPercent(a.dl.items[0]))
+	r, ok := view.Find(dlLabel)
+	if !ok {
+		t.Fatalf("download wings label %q missing; texts=%v", dlLabel, view.Texts())
+	}
+	clickRow(t, a, view, r, "download wings")
+
+	// Already open: show() is a no-op, so the press-down -> release
+	// sequence stays on the page the press-down opened.
+	a.level, a.tab = 2, pageTools
+	a.show(false)
+	if !a.visible || a.level != 2 || a.tab != pageTools {
+		t.Fatalf("show on an open panel switched to level %d tab %s", a.level, a.tab)
+	}
+	a.visible, a.focusMode, a.progress = false, false, 0
+
+	// Countdown wings.
+	b := parityShelf()
+	b.clock = newClockModule(b)
+	b.clock.playSound = func() {}
+	b.clock.startTimer(now, 5*time.Minute)
+	b.peeking = true
+	bview := ui.NewTester(b.view, 640, 200)
+	bview.SetLocale("zh-Hans")
+	settle(bview)
+	if b.fx.peekKind != peekTimerWings {
+		t.Fatalf("hovered countdown kind = %d, want timer wings", b.fx.peekKind)
+	}
+	tLabel := locales.In("zh-Hans").TimerChipLabel("5:00")
+	tr, ok := bview.Find(tLabel)
+	if !ok {
+		t.Fatalf("countdown wings label %q missing; texts=%v", tLabel, bview.Texts())
+	}
+	clickRow(t, b, bview, tr, "countdown wings")
 }
