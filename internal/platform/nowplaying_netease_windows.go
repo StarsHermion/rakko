@@ -118,6 +118,17 @@ var neKnownOffsets = []neOffsets{
 		token:    0x2213A70,
 		chain:    []uintptr{0x10, 0, 0x10, 0x68, 0},
 	},
+	{
+		// Measured on 3.1.43.205627 (x64): position advanced 1.000 s/s while
+		// playing and froze while paused; duration matched the queue file's
+		// milliseconds; the token's prefix was the queue's song id. Verified
+		// on three tracks with pause/resume and a seek.
+		versions: []string{"3.1.43.9019", "3.1.43.205627"},
+		pos:      0x21A84D8,
+		dur:      0x2215798,
+		token:    0x2214A90,
+		chain:    []uintptr{0x10, 0, 0x10, 0x68, 0},
+	},
 }
 
 var (
