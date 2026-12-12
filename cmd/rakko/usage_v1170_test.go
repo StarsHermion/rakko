@@ -162,6 +162,7 @@ func TestUsagePanelDynamicWidthAndRenderEvidence(t *testing.T) {
 		cards []aiusage.Tool
 		wantW float32
 	}{
+		{"0card", []aiusage.Tool{}, sheetW},
 		{"1card", []aiusage.Tool{aiusage.ToolCodex}, sheetW},
 		{"2card", []aiusage.Tool{aiusage.ToolCodex, aiusage.ToolClaude}, sheetW},
 		{"3card", []aiusage.Tool{aiusage.ToolCodex, aiusage.ToolClaude, aiusage.ToolGLM}, usageWideSheetW},

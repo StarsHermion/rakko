@@ -51,9 +51,6 @@ const (
 	usageCompactRingSize = 28
 )
 
-// usageLocalSheetW is the sheet with no quota card on: the local panel
-// alone, never an empty left column (2×12 padding + 197).
-const usageLocalSheetW = usageRightW + 24
 
 // Symbols the page adds to panel.go's set: the refresh button and the ear
 // icon's fallback gauge. The two tools' marks inside the ring are the
@@ -140,16 +137,12 @@ func (f *usageFeature) enabledQuotaTools() []aiusage.Tool {
 	return out
 }
 
-// width implements pageWidth: 1–2 cards keep the 440pt sheet, 3–4 cards
-// widen to 679pt for the 2×2 card grid beside local usage, and with no
-// quota card on the page narrows to the local panel alone — never an
-// empty left column.
+// width implements pageWidth: 0–2 quota cards keep the 440pt sheet (with
+// no quota card on, the local panel takes the full content width), and
+// 3–4 cards widen to 679pt for the 2×2 card grid beside local usage.
 func (f *usageFeature) width() float32 {
-	switch n := len(f.enabledQuotaTools()); {
-	case n > 2:
+	if len(f.enabledQuotaTools()) > 2 {
 		return usageWideSheetW
-	case n == 0 && f.localOn():
-		return usageLocalSheetW
 	}
 	return sheetW
 }
@@ -471,7 +464,13 @@ func (f *usageFeature) body(c *ui.Context, _ bool, _ bool) ui.Element {
 			})
 		}
 		if f.localOn() {
-			ui.Column(c.Key("usage-local")).Width(usageRightW).FillHeight().Children(func() {
+			local := ui.Column(c.Key("usage-local")).FillHeight()
+			if len(enabled) == 0 {
+				local.FillWidth()
+			} else {
+				local.Width(usageRightW)
+			}
+			local.Children(func() {
 				f.localPanel(c)
 			})
 		} else {

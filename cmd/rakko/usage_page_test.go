@@ -1904,15 +1904,16 @@ func TestCodexCreditsSurviveAFailedSubCall(t *testing.T) {
 	}
 }
 
-// With no quota card on, the page narrows to the local panel alone: no
-// empty left column, no wider sheet than the numbers need.
-func TestUsagePageNarrowsWhenNoQuotaCardOn(t *testing.T) {
+// With no quota card on, the page keeps the full sheet and the local
+// panel takes the whole content width (DESIGN.md: only local usage on
+// -> it fills the page): no narrow shell, no empty left column.
+func TestUsagePageFullWidthWhenNoQuotaCardOn(t *testing.T) {
 	fx := newUsageFixture(t, true)
 	for _, tool := range fx.a.settings.AIUsage.SelectedQuotaTools() {
 		fx.a.settings.AIUsage.SetQuotaCard(tool, false)
 	}
-	if got := fx.f.width(); got != usageLocalSheetW {
-		t.Fatalf("width with no quota card = %v, want %v", got, usageLocalSheetW)
+	if got := fx.f.width(); got != sheetW {
+		t.Fatalf("width with no quota card = %v, want %v", got, sheetW)
 	}
 	fx.view.Click("AI 用量")
 	fx.view.Frame()
@@ -1922,6 +1923,16 @@ func TestUsagePageNarrowsWhenNoQuotaCardOn(t *testing.T) {
 	}
 	if fx.view.HasText("Codex") || fx.view.HasText("Claude Code") {
 		t.Fatalf("a quota card is still drawn: %v", fx.view.Texts())
+	}
+	// The local card fills the content width: its range segment's last
+	// button hugs the sheet's right edge (a 197pt column would leave it
+	// near the middle of the sheet).
+	seg, ok := fx.view.Find("全部")
+	if !ok {
+		t.Fatalf("local usage range segment missing: %v", fx.view.Texts())
+	}
+	if right := seg.X + seg.W; sheetW-60 > right {
+		t.Fatalf("local panel right edge = %.0f, want near the sheet edge %v (full content width)", right, sheetW)
 	}
 }
 
