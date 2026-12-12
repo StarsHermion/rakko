@@ -6383,6 +6383,16 @@ func (msgs Messages) HomeLyricsFailed() string {
 	return Catalog.Format(msgs.locale, "homeLyricsFailed", nil)
 }
 
+// HomeLyricsNoClock says "这个播放器没有提供播放进度，歌词无法跟随"
+// in the language the app shows.
+func HomeLyricsNoClock() string { return In(i18n.Locale()).HomeLyricsNoClock() }
+
+// HomeLyricsNoClock says "这个播放器没有提供播放进度，歌词无法跟随"
+// in the language of msgs.
+func (msgs Messages) HomeLyricsNoClock() string {
+	return Catalog.Format(msgs.locale, "homeLyricsNoClock", nil)
+}
+
 // HomeLyricsProxyAuth says "代理需要认证，Rakko 暂不支持"
 // in the language the app shows.
 func HomeLyricsProxyAuth() string { return In(i18n.Locale()).HomeLyricsProxyAuth() }
