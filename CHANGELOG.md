@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.19.9
+
+- 白板：荧光笔的颜色列表去掉白色和黑色（这两种一直被画成黄色），现在选中的颜色就是画出来的颜色。
+- 刘海：下载进度和倒计时平时收起，不再一直挡住视线；鼠标指到刘海时像正在播放一样从两侧探出。「时间到」和「已下载」提示照旧弹出。
+- 下载进度：显示下载速度，已下载量更醒目；暂停或中断超过一分钟的下载不再显示。
+- Windows：修复下载进度一直不动。
+
+### English
+
+- Whiteboard: the highlighter's color list no longer offers white and black (both were always drawn as yellow), so the color you pick is the color you get.
+- Notch: download progress and the countdown now stay folded instead of covering the screen; hover the notch and they slide out on both sides, just like Now Playing. The "Time's up" and "Downloaded" notices still pop up as before.
+- Download progress: shows the download speed and a more readable amount received; downloads paused or interrupted for more than a minute are no longer shown.
+- Windows: fixed download progress that never moved.
+
 ## 1.19.8
 
 - 白板：图形很多时，手绘风格图形的第二笔不再丢失。
