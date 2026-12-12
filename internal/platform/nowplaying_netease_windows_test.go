@@ -7,6 +7,7 @@
 package platform
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 )
@@ -309,5 +310,40 @@ func TestNEAppID(t *testing.T) {
 	s.exe = `D:\CloudMusic\cloudmusic.exe`
 	if got := s.appID(); got != s.exe {
 		t.Fatalf("appID = %q, want the executable path", got)
+	}
+}
+
+// TestNETokenText covers the token string layouts the client uses: a short
+// token inline in the first word, a 17-char token from a 10-digit id running
+// past byte 16 into the 24-byte inline buffer (3.1.43), and a long token in
+// a heap buffer the object's first word points at.
+func TestNETokenText(t *testing.T) {
+	inline := func(s string) []byte {
+		head := make([]byte, 32)
+		copy(head, s)
+		return head
+	}
+	heapHead := make([]byte, 32)
+	binary.LittleEndian.PutUint64(heapHead[0:8], 0x000001F23A4B5C6D)
+	binary.LittleEndian.PutUint64(heapHead[16:24], 17)
+	binary.LittleEndian.PutUint64(heapHead[24:32], 22)
+	heap := make([]byte, 64)
+	copy(heap, "2613352711_ABC123")
+	for _, tc := range []struct {
+		name string
+		head []byte
+		heap []byte
+		want string
+	}{
+		{"short inline", inline("192384_6L1TVP"), nil, "192384_6L1TVP"},
+		{"15 char inline", inline("18733198_FL82O6"), nil, "18733198_FL82O6"},
+		{"17 char inline past byte 16", inline("3469886082_CKV54D"), nil, "3469886082_CKV54D"},
+		{"heap", heapHead, heap, "2613352711_ABC123"},
+		{"heap pointer but no heap bytes", heapHead, nil, ""},
+		{"empty", make([]byte, 32), nil, ""},
+	} {
+		if got := neTokenText(tc.head, tc.heap); got != tc.want {
+			t.Fatalf("%s: neTokenText = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }

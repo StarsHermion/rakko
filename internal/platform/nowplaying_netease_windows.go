@@ -684,30 +684,42 @@ func (s *neSource) songID() string {
 	return ""
 }
 
-// readStdString reads an MSVC std::string whose object starts at p: either the
-// 16-byte inline buffer or a heap pointer to the characters. Newer clients keep
-// short tokens inline, which is the case that used to break readers that
-// assumed a pointer.
+// readStdString reads the client's song-id token string whose object starts
+// at p. Short tokens sit inline; longer ones may sit in a heap buffer the
+// object's first word points at. On 3.1.43 the inline buffer holds 24 bytes:
+// a 10-digit id token ("2613352711_xxxxxx", 17 chars) runs past byte 16, so
+// the inline scan has to cover the whole buffer, not just the first word.
 func (s *neSource) readStdString(p uintptr) string {
-	var head [16]byte
+	var head [32]byte
 	if !s.readBytes(p, head[:]) {
 		return ""
 	}
-	if i := indexByte(head[:], 0); i > 0 {
+	var heap [64]byte
+	heapN := 0
+	if ptr := *(*uint64)(unsafe.Pointer(&head[0])); ptr >= 0x10000 && ptr <= 0x7FFFFFFFFFFF {
+		var got uintptr
+		if err := windows.ReadProcessMemory(s.proc, uintptr(ptr), &heap[0], uintptr(len(heap)), &got); err == nil {
+			heapN = int(got)
+		}
+	}
+	return neTokenText(head[:], heap[:heapN])
+}
+
+// neTokenText extracts the token from a string object's first bytes plus the
+// bytes at its heap pointer (empty when the pointer is implausible). Inline
+// text wins: a heap pointer's bytes are not printable, so a heap string
+// never matches the inline scan and falls through to the heap bytes.
+func neTokenText(head, heap []byte) string {
+	n := min(24, len(head))
+	if i := indexByte(head[:n], 0); i > 0 {
 		if printable(head[:i]) {
 			return string(head[:i])
 		}
 	}
-	ptr := *(*uint64)(unsafe.Pointer(&head[0]))
-	if ptr < 0x10000 || ptr > 0x7FFFFFFFFFFF {
-		return ""
-	}
-	var buf [64]byte
-	if !s.readBytes(uintptr(ptr), buf[:]) {
-		return ""
-	}
-	if i := indexByte(buf[:], 0); i > 0 {
-		return string(buf[:i])
+	if i := indexByte(heap, 0); i > 0 {
+		if printable(heap[:i]) {
+			return string(heap[:i])
+		}
 	}
 	return ""
 }
