@@ -124,6 +124,15 @@ func TestWindowsNotchHoverUsesFullAnchorWhenWingsVisible(t *testing.T) {
 	a.clock.playSound = func() {}
 	a.clock.startTimer(now, 5*time.Minute)
 
+	// A running countdown no longer holds its wings open: unhovered,
+	// only the top-edge strip triggers the peek, like the idle notch.
+	if a.pointerNearZone(mygo.Point{X: 960, Y: 20}) {
+		t.Fatal("unhovered countdown: pointerNearZone(960,20) = true, want false until the top edge triggers")
+	}
+	driveWindowsMonitor(t, a, now, mygo.Point{X: 960, Y: 1})
+	if !a.peeking {
+		t.Fatal("countdown wings: top-edge hover did not open peek")
+	}
 	p := mygo.Point{X: 960, Y: 20}
 	if !a.pointerNearZone(p) {
 		t.Fatal("countdown wings visible: pointerNearZone(960,20) = false, want true")
