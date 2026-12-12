@@ -25,43 +25,43 @@ func DetectQuotaSource(tool Tool, env Env) QuotaSource {
 		}
 		return QuotaSource{Kind: SourceNone}
 	case ToolGLM:
-		if tok, _, ok := readGLMKey(env); ok && tok != "" {
-			return QuotaSource{Kind: SourceLocalKey}
-		}
 		if env.Secrets != nil && strings.TrimSpace(env.Secrets(ToolGLM)) != "" {
 			return QuotaSource{Kind: SourceSavedKey}
 		}
-		return QuotaSource{Kind: SourceNone}
-	case ToolKimi:
-		if tok, _, ok := readKimiKey(env); ok && tok != "" {
+		if tok, _, ok := readGLMKey(env); ok && tok != "" {
 			return QuotaSource{Kind: SourceLocalKey}
 		}
+		return QuotaSource{Kind: SourceNone}
+	case ToolKimi:
 		if env.Secrets != nil && strings.TrimSpace(env.Secrets(ToolKimi)) != "" {
 			return QuotaSource{Kind: SourceSavedKey}
 		}
-		return QuotaSource{Kind: SourceNone}
-	case ToolOpencode:
-		if tok, ok := readOpenCodeGoKey(env); ok && tok != "" {
+		if tok, _, ok := readKimiKey(env); ok && tok != "" {
 			return QuotaSource{Kind: SourceLocalKey}
 		}
+		return QuotaSource{Kind: SourceNone}
+	case ToolOpencode:
 		if env.Secrets != nil && strings.TrimSpace(env.Secrets(ToolOpencode)) != "" {
 			return QuotaSource{Kind: SourceSavedKey}
 		}
-		return QuotaSource{Kind: SourceNone}
-	case ToolCommandCode:
-		if tok, ok := readCommandCodeKey(env); ok && tok != "" {
+		if tok, ok := readOpenCodeGoKey(env); ok && tok != "" {
 			return QuotaSource{Kind: SourceLocalKey}
 		}
+		return QuotaSource{Kind: SourceNone}
+	case ToolCommandCode:
 		if env.Secrets != nil && strings.TrimSpace(env.Secrets(ToolCommandCode)) != "" {
 			return QuotaSource{Kind: SourceSavedKey}
 		}
-		return QuotaSource{Kind: SourceNone}
-	case ToolDeepSeek:
-		if tok, ok := readDeepSeekKey(env); ok && tok != "" {
+		if tok, ok := readCommandCodeKey(env); ok && tok != "" {
 			return QuotaSource{Kind: SourceLocalKey}
 		}
+		return QuotaSource{Kind: SourceNone}
+	case ToolDeepSeek:
 		if env.Secrets != nil && strings.TrimSpace(env.Secrets(ToolDeepSeek)) != "" {
 			return QuotaSource{Kind: SourceSavedKey}
+		}
+		if tok, ok := readDeepSeekKey(env); ok && tok != "" {
+			return QuotaSource{Kind: SourceLocalKey}
 		}
 		return QuotaSource{Kind: SourceNone}
 	case ToolCursor:

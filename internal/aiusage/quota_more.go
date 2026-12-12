@@ -177,10 +177,12 @@ func FetchGLM(ctx context.Context, env Env) Quota {
 		} `json:"data"`
 	}
 	q, ok := fetchMoreQuota(ctx, env, ToolGLM, &reply, func(*Quota) (string, string, []byte) {
-		key, base, ok := readGLMKey(env)
-		if !ok {
-			key = secretFor(env, ToolGLM)
-			base = "https://open.bigmodel.cn"
+		key := secretFor(env, ToolGLM)
+		base := "https://open.bigmodel.cn"
+		if key == "" {
+			if k, b, ok := readGLMKey(env); ok {
+				key, base = k, b
+			}
 		}
 		base = resolveBaseURL(env.GLMBaseURL, base)
 		return base + "/api/monitor/usage/quota/limit", key, nil
@@ -276,10 +278,12 @@ func FetchKimi(ctx context.Context, env Env) Quota {
 		} `json:"limits"`
 	}
 	q, ok := fetchMoreQuota(ctx, env, ToolKimi, &reply, func(*Quota) (string, string, []byte) {
-		key, base, ok := readKimiKey(env)
-		if !ok {
-			key = secretFor(env, ToolKimi)
-			base = "https://api.kimi.com/coding/v1"
+		key := secretFor(env, ToolKimi)
+		base := "https://api.kimi.com/coding/v1"
+		if key == "" {
+			if k, b, ok := readKimiKey(env); ok {
+				key, base = k, b
+			}
 		}
 		base = resolveBaseURL(env.KimiBaseURL, base)
 		if strings.HasSuffix(base, "/coding") {
@@ -400,9 +404,9 @@ func FetchOpenCodeGo(ctx context.Context, env Env) Quota {
 		Usage map[string]wireWin `json:"usage"`
 	}
 	q, ok := fetchMoreQuota(ctx, env, ToolOpencode, &reply, func(*Quota) (string, string, []byte) {
-		key, ok := readOpenCodeGoKey(env)
-		if !ok {
-			key = secretFor(env, ToolOpencode)
+		key := secretFor(env, ToolOpencode)
+		if key == "" {
+			key, _ = readOpenCodeGoKey(env)
 		}
 		url := "https://opencode.ai/zen/go/v1/usage"
 		if env.OpenCodeGoURL != "" {
@@ -458,9 +462,9 @@ func FetchCommandCode(ctx context.Context, env Env) Quota {
 		} `json:"windowLimits"`
 	}
 	q, ok := fetchMoreQuota(ctx, env, ToolCommandCode, &reply, func(*Quota) (string, string, []byte) {
-		key, ok := readCommandCodeKey(env)
-		if !ok {
-			key = secretFor(env, ToolCommandCode)
+		key := secretFor(env, ToolCommandCode)
+		if key == "" {
+			key, _ = readCommandCodeKey(env)
 		}
 		base := resolveBaseURL(env.CommandCodeBaseURL, "https://api.commandcode.ai")
 		return base + "/alpha/billing/credits", bearerAuth(key), nil
@@ -531,9 +535,9 @@ func FetchDeepSeek(ctx context.Context, env Env) Quota {
 	}
 	q, ok := fetchMoreQuota(ctx, env, ToolDeepSeek, &reply, func(q *Quota) (string, string, []byte) {
 		q.Plan = "API"
-		key, ok := readDeepSeekKey(env)
-		if !ok {
-			key = secretFor(env, ToolDeepSeek)
+		key := secretFor(env, ToolDeepSeek)
+		if key == "" {
+			key, _ = readDeepSeekKey(env)
 		}
 		base := resolveBaseURL(env.DeepSeekBaseURL, "https://api.deepseek.com")
 		return base + "/user/balance", bearerAuth(key), nil
