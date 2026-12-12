@@ -37,6 +37,11 @@ type PanelState struct {
 	ShowFont        bool
 	ShowAlign       bool
 	ShowVAlign      bool
+	// HighlightPalette is set when the color row styles highlights only: the
+	// highlighter tool with nothing selected, or a selection whose targets are
+	// all highlights. The row then offers HighlightSwatches and Color is the
+	// swatch those highlights draw.
+	HighlightPalette bool
 
 	Color      string
 	FillColor  string
@@ -265,6 +270,16 @@ func (e *Editor) PanelState() PanelState {
 				}
 			}
 		}
+		st.HighlightPalette = true
+		for _, s := range targets {
+			if s.Type != doc.TypeHighlight {
+				st.HighlightPalette = false
+				break
+			}
+		}
+		if st.HighlightPalette {
+			st.Color = HighlightSwatch(st.Color)
+		}
 		if st.ShowAlign && !st.ShowVAlign && targets[0].Type == doc.TypeText && targets[0].TextAlign == "" && st.Align == "" {
 			st.Align = "left"
 		}
@@ -307,6 +322,7 @@ func (e *Editor) PanelState() PanelState {
 		st.ShowColor = true
 		st.ShowStrokeSize = true
 		st.ShowOpacity = true
+		st.HighlightPalette = true
 	case ToolEraser:
 		st.ShowEraserProps = true
 	case ToolText:
@@ -324,6 +340,9 @@ func (e *Editor) PanelState() PanelState {
 		st.ShowFont = true
 		st.ShowAlign = true
 		st.ShowVAlign = true
+	}
+	if st.HighlightPalette {
+		st.Color = HighlightSwatch(st.Color)
 	}
 	st.Visible = st.ShowColor || st.ShowOpacity || st.ShowEraserProps
 	return st

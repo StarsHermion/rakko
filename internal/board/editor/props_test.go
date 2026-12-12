@@ -101,6 +101,80 @@ func TestPropertyPanelAdaptiveStateAndMutations(t *testing.T) {
 		t.Fatalf("Next.Stroke did not update to #4ADE80")
 	}
 }
+func TestHighlightPaletteAndStrokeColor(t *testing.T) {
+	if len(HighlightSwatches) != 14 {
+		t.Fatalf("HighlightSwatches has %d entries, want 14", len(HighlightSwatches))
+	}
+	var want []string
+	for _, hex := range Swatches {
+		if hex != "#E8E8EA" && hex != "#1C1E21" {
+			want = append(want, hex)
+		}
+	}
+	if len(want) != len(HighlightSwatches) {
+		t.Fatalf("filtered Swatches has %d entries, want %d", len(want), len(HighlightSwatches))
+	}
+	for i := range want {
+		if HighlightSwatches[i] != want[i] {
+			t.Fatalf("HighlightSwatches[%d] = %s, want %s (Swatches order without neutrals)", i, HighlightSwatches[i], want[i])
+		}
+	}
+	for _, tc := range []struct{ in, want string }{
+		{"", "#FACC15"},
+		{" #e8e8ea ", "#FACC15"},
+		{"#1c1e21", "#FACC15"},
+		{"#f87171", "#F87171"},
+	} {
+		if got := HighlightSwatch(tc.in); got != tc.want {
+			t.Fatalf("HighlightSwatch(%q) = %s, want %s", tc.in, got, tc.want)
+		}
+	}
+	if got := DarkPalette.HighlightColor("#E8E8EA"); got != Hex("#FACC15") {
+		t.Fatalf("HighlightColor(white) = %+v, want yellow", got)
+	}
+
+	e := newTestEditor()
+	e.SetTool(ToolHighlight)
+	e.SelectNone()
+	if st := e.PanelState(); !st.HighlightPalette || st.Color != "#FACC15" {
+		t.Fatalf("highlight tool with default white: HighlightPalette=%v Color=%s, want true/#FACC15 (%+v)", st.HighlightPalette, st.Color, st)
+	}
+	e.Next.Stroke = "#F87171"
+	if st := e.PanelState(); !st.HighlightPalette || st.Color != "#F87171" {
+		t.Fatalf("highlight tool with #F87171: HighlightPalette=%v Color=%s, want true/#F87171", st.HighlightPalette, st.Color)
+	}
+
+	e.Next.Stroke = "#E8E8EA"
+	e.PointerDown(100, 100, 0, 1, Mods{}, 0.1)
+	e.PointerMove(220, 100, Mods{}, 0.2)
+	e.PointerUp(220, 100, Mods{}, 0.3)
+	kids := e.Children(e.Page)
+	hlID := kids[len(kids)-1]
+	if got := e.Doc.Shapes[hlID].Color; got != "#FACC15" {
+		t.Fatalf("new highlight stroke Color = %s, want #FACC15", got)
+	}
+
+	e.SetTool(ToolDraw)
+	e.PointerDown(100, 200, 0, 1, Mods{}, 0.4)
+	e.PointerMove(220, 200, Mods{}, 0.5)
+	e.PointerUp(220, 200, Mods{}, 0.6)
+	kids = e.Children(e.Page)
+	penID := kids[len(kids)-1]
+	if got := e.Doc.Shapes[penID].Color; got != "#E8E8EA" {
+		t.Fatalf("new pen stroke Color = %s, want #E8E8EA", got)
+	}
+
+	e.update(hlID, func(s *doc.Shape) { s.Color = "#E8E8EA" })
+	e.commit()
+	e.Select(hlID)
+	if st := e.PanelState(); !st.HighlightPalette || st.Color != "#FACC15" {
+		t.Fatalf("old white highlight selected: HighlightPalette=%v Color=%s, want true/#FACC15", st.HighlightPalette, st.Color)
+	}
+	e.Select(hlID, penID)
+	if st := e.PanelState(); st.HighlightPalette {
+		t.Fatalf("mixed highlight+pen selection reported HighlightPalette=true (%+v)", st)
+	}
+}
 
 func TestLooksAndDeterministicSketchRibbon(t *testing.T) {
 	e := newTestEditor()

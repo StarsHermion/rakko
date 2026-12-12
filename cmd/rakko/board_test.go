@@ -1861,3 +1861,77 @@ func TestBoardHighDensityMaskAtlasGuard(t *testing.T) {
 	}
 	saveTestShot(t, "seg5", "08-high-density-1550.png", view.Image())
 }
+
+func TestBoardHighlightPaletteSwatches(t *testing.T) {
+	a, b := boardTestShelf(t)
+	b.ed.SetTool(editor.ToolHighlight)
+	b.ed.SelectNone()
+	b.ed.Next.Stroke = "#E8E8EA"
+	view := ui.NewTester(a.boardView, 1040, 680)
+	view.SetLocale("zh-Hans")
+	view.Frame()
+	view.Frame()
+
+	countSwatches := func() int {
+		inSwatches := map[string]bool{}
+		for _, hex := range editor.Swatches {
+			inSwatches[hex] = true
+		}
+		n := 0
+		for _, text := range view.Texts() {
+			if inSwatches[text] {
+				n++
+			}
+		}
+		return n
+	}
+	if ps := b.ed.PanelState(); !ps.HighlightPalette || ps.Color != "#FACC15" {
+		t.Fatalf("highlight tool PanelState = HighlightPalette:%v Color:%s, want true/#FACC15", ps.HighlightPalette, ps.Color)
+	}
+	if n := countSwatches(); n != 14 {
+		t.Fatalf("highlight palette shows %d swatches, want 14; texts=%v", n, view.Texts())
+	}
+	if _, ok := view.Find("#E8E8EA"); ok {
+		t.Fatal("highlight palette still shows white swatch #E8E8EA")
+	}
+	if _, ok := view.Find("#1C1E21"); ok {
+		t.Fatal("highlight palette still shows black swatch #1C1E21")
+	}
+	if _, ok := view.Find("#FACC15"); !ok {
+		t.Fatalf("highlight palette missing yellow swatch #FACC15; texts=%v", view.Texts())
+	}
+
+	if dir := os.Getenv("RAKKO_STATUS_WINGS_SHOTS"); dir != "" {
+		writeShot := func(name string) {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			f, err := os.Create(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			if err := png.Encode(f, view.Image()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		b.ed.SetDarkMode(true)
+		view.Frame()
+		view.Frame()
+		writeShot("highlight-palette-dark.png")
+		b.ed.SetDarkMode(false)
+		view.Frame()
+		view.Frame()
+		writeShot("highlight-palette-light.png")
+		b.ed.SetDarkMode(true)
+		view.Frame()
+	}
+
+	b.ed.SetTool(editor.ToolDraw)
+	b.ed.SelectNone()
+	view.Frame()
+	view.Frame()
+	if n := countSwatches(); n != 16 {
+		t.Fatalf("pen palette shows %d swatches, want 16; texts=%v", n, view.Texts())
+	}
+}

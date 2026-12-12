@@ -248,12 +248,17 @@ func (a *shelf) boardPropColorSection(c *ui.Context, l locales.Messages, pal *ed
 		if b.propFillTab {
 			activeHex = strings.ToUpper(ps.FillColor)
 		}
-		const cols = 8
+		swatches := editor.Swatches
+		cols := 8
+		if ps.HighlightPalette {
+			swatches = editor.HighlightSwatches
+			cols = 7
+		}
 		ui.Column(c.Key("prop-swatches")).FillWidth().Gap(5).Children(func() {
-			for row := 0; row < len(editor.Swatches); row += cols {
-				end := min(row+cols, len(editor.Swatches))
+			for row := 0; len(swatches) > row; row += cols {
+				end := min(row+cols, len(swatches))
 				ui.Row(c).FillWidth().Justify(ui.SpaceBetween).Children(func() {
-					for _, hex := range editor.Swatches[row:end] {
+					for _, hex := range swatches[row:end] {
 						hex := hex
 						active := strings.ToUpper(hex) == activeHex
 						dotCol := editor.ResolveColor(hex, pal.Dark, doc.LookClean)

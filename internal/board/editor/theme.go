@@ -45,6 +45,24 @@ var Swatches = []string{
 	"#94A3B8", "#CBD5E1", "#D4D4D8", "#1C1E21",
 }
 
+// HighlightSwatches is Swatches without the two neutrals: a highlight
+// never draws white or black (HighlightSwatch maps both to yellow).
+var HighlightSwatches = []string{
+	"#F87171", "#FBBF24", "#FACC15",
+	"#4ADE80", "#34D399", "#22D3EE", "#38BDF8",
+	"#60A5FA", "#A78BFA", "#F472B6", "#818CF8",
+	"#94A3B8", "#CBD5E1", "#D4D4D8",
+}
+
+// HighlightSwatch is the swatch a highlight stored as hex actually draws.
+func HighlightSwatch(hex string) string {
+	u := strings.ToUpper(strings.TrimSpace(hex))
+	if u == "" || u == "#E8E8EA" || u == "#1C1E21" {
+		return "#FACC15"
+	}
+	return u
+}
+
 // Palette defines all surface, ink, paper, and overlay colors for a theme.
 type Palette struct {
 	Dark          bool
@@ -163,11 +181,7 @@ func ResolveColor(hex string, dark bool, look string) Color {
 
 // HighlightColor returns the highlighter color for hex.
 func (p *Palette) HighlightColor(hex string) Color {
-	u := strings.ToUpper(strings.TrimSpace(hex))
-	if u == "" || u == "#E8E8EA" || u == "#1C1E21" {
-		return Hex("#FACC15")
-	}
-	return Hex(u)
+	return Hex(HighlightSwatch(hex))
 }
 
 // NoteFillColor returns the sticky note background color for hex.

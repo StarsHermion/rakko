@@ -785,6 +785,7 @@ func newFreehandGesture(e *Editor) *freehandGesture {
 	s := doc.NewShape(id, typ)
 	e.applyNextStyle(s)
 	if typ == doc.TypeHighlight {
+		s.Color = HighlightSwatch(s.Color)
 		s.Dash = "solid"
 		s.Fill = "none"
 	}
