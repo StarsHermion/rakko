@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.19.10
+
+- Windows：网易云音乐 3.1.43 上播放进度不动、歌词乱跳的问题已修复，进度和歌词重新跟着播放走。
+- 播放器没有提供播放进度时，不再显示一直停在 0:00 的进度条，歌词栏改为说明原因，不再乱跳。
+- 刘海：鼠标指到刘海时探出的下载进度和倒计时，点一下就能打开面板。
+- AI 用量：没有开启任何套餐额度时，本机用量占满整页。
+- 设置：套餐额度的 API Key 可以更换；自己填写的 Key 优先于从本机其他软件找到的 Key，清除后恢复使用本机的 Key。
+
+### English
+
+- Windows: fixed playback progress that stood still and lyrics that jumped around with NetEase Cloud Music 3.1.43; progress and lyrics follow playback again.
+- When a player doesn't share its playback position, the progress bar no longer sits at 0:00 and the lyrics panel explains why instead of jumping around.
+- Notch: clicking the download progress or countdown that slides out on hover now opens the panel.
+- AI usage: with no plan quota turned on, local usage now fills the whole page.
+- Settings: plan quota API keys can now be replaced; a key you enter takes priority over one found in other apps on this computer, and clearing it goes back to the found key.
+
 ## 1.19.9
 
 - 白板：荧光笔的颜色列表去掉白色和黑色（这两种一直被画成黄色），现在选中的颜色就是画出来的颜色。
