@@ -643,6 +643,15 @@ func (a *shelf) settingsQuotaSourceControl(c *ui.Context, t aiusage.Tool, locked
 		ui.Row(c.Key("src-saved-" + string(t))).AlignItems(ui.Center).Gap(6).Children(func() {
 			settingsLabel(c, l.SettingsAISourceSavedKey()+planSuffix, 11, 0).TextColor(success)
 			if !locked && canPaste {
+				settingsButton(c, "rep-"+string(t), l.SettingsAIReplaceKey(), false, func() {
+					if a.aiQuotaEditTool == string(t) {
+						a.aiQuotaEditTool = ""
+						a.aiQuotaKeyInput = ""
+					} else {
+						a.aiQuotaEditTool = string(t)
+						a.aiQuotaKeyInput = ""
+					}
+				})
 				settingsButton(c, "clr-"+string(t), l.SettingsAIClearKey(), false, func() {
 					if a.usage != nil {
 						a.usage.saveAPIKey(t, "")

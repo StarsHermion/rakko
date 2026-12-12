@@ -953,6 +953,7 @@
   "settingsAIPasteKeyHint": "输入 API Key",
   "settingsAISaveKey": "保存",
   "settingsAIClearKey": "清除",
+  "settingsAIReplaceKey": "更换",
   "usagePasteKeyPrompt": "在设置里粘贴 API Key",
   "cardSysMon": "系统监控",
   "sysMonCPU": "CPU",

@@ -953,6 +953,7 @@
   "settingsAIPasteKeyHint": "Enter API Key",
   "settingsAISaveKey": "Save",
   "settingsAIClearKey": "Clear",
+  "settingsAIReplaceKey": "Replace",
   "usagePasteKeyPrompt": "Paste API Key in Settings",
   "cardSysMon": "System Monitor",
   "sysMonCPU": "CPU",

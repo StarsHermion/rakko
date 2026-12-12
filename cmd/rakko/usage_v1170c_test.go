@@ -273,3 +273,61 @@ func TestUsageCompactCodexHoverPopoverReset(t *testing.T) {
 		t.Fatal("expected codexResetConfirm dialog after clicking 使用 in hover popover")
 	}
 }
+func TestSettingsAIReplaceSavedKey(t *testing.T) {
+	stubSettingsSeams(t, false, nil, nil)
+	stubUsageSeams(t, false)
+	var saved []string
+	srcs := map[aiusage.Tool]aiusage.QuotaSource{
+		aiusage.ToolDeepSeek: {Kind: aiusage.SourceSavedKey},
+	}
+	a, view := newSettingsShelf(t)
+	a.settings.Language = "zh-Hans"
+	a.settings.AIUsage.Enabled = true
+	a.usage = newUsageFeature(a, usageDeps{
+		detectSource: func(tool aiusage.Tool) aiusage.QuotaSource { return srcs[tool] },
+		saveSecret: func(tool aiusage.Tool, key string) error {
+			if tool == aiusage.ToolDeepSeek {
+				saved = append(saved, key)
+			}
+			return nil
+		},
+	})
+	a.usage.sources = srcs
+	a.usage.sourcesAt = time.Now()
+	openSettingsPage(t, view, "AI")
+	a.settingsScroll.Y = 120
+	view.Frame()
+	view.Frame()
+	if !view.HasText("更换") {
+		t.Fatalf("saved-key row lacks the replace button: %v", view.Texts())
+	}
+	if !view.HasText("清除") {
+		t.Fatalf("saved-key row lacks the clear button: %v", view.Texts())
+	}
+	clickVisible(t, view, "更换")
+	view.Frame()
+	if a.aiQuotaEditTool != string(aiusage.ToolDeepSeek) {
+		t.Fatalf("replace did not open the editor for deepseek (tool=%q)", a.aiQuotaEditTool)
+	}
+	if !view.HasText("保存") {
+		t.Fatalf("key editor missing after replace: %v", view.Texts())
+	}
+	saveTestPNG(t, usageEvidenceDir(t, "Rakko-wing-usage"), "settings-ai-replace-zh.png", view)
+	a.aiQuotaKeyInput = "sk-new-key"
+	view.Frame()
+	clickVisible(t, view, "保存")
+	view.Frame()
+	if len(saved) != 1 || saved[0] != "sk-new-key" {
+		t.Fatalf("saved keys = %v, want [sk-new-key] (only once)", saved)
+	}
+	if a.aiQuotaEditTool != "" {
+		t.Fatalf("editor stayed open after save: %q", a.aiQuotaEditTool)
+	}
+	// Locked settings hide both buttons.
+	a.settingsBroken = true
+	view.Frame()
+	view.Frame()
+	if view.HasText("更换") || view.HasText("清除") {
+		t.Fatalf("locked settings still show key buttons: %v", view.Texts())
+	}
+}
