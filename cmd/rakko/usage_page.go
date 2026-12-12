@@ -51,7 +51,6 @@ const (
 	usageCompactRingSize = 28
 )
 
-
 // Symbols the page adds to panel.go's set: the refresh button and the ear
 // icon's fallback gauge. The two tools' marks inside the ring are the
 // official logos: OpenAI's Blossom (white) from the brand-page download
