@@ -627,6 +627,7 @@
   "homeLyricsLoading": "Finding lyrics…",
   "homeLyricsNone": "No lyrics found for this song",
   "homeLyricsFailed": "Lyrics are unavailable right now",
+  "homeLyricsNoClock": "This player doesn't share its playback position, so lyrics can't follow along",
   "homeLyricsProxyAuth": "The proxy requires authentication, which Rakko does not support",
   "homeDate": "{t, date, ::MMMMd}",
   "homeWeekday": "{t, date, ::EEEE}",

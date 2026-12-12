@@ -814,3 +814,41 @@ func TestHomeLyricsProxyAuthNote(t *testing.T) {
 		t.Fatalf("the generic failure hides the proxy reason: %v", view.Texts())
 	}
 }
+
+// A track without a duration has no timeline worth drawing: no seek rail or
+// clock labels, the lyrics column says why instead of looking lines up, and
+// homeFetch is never called for it.
+func TestHomeNoClockHidesProgressAndSkipsLyrics(t *testing.T) {
+	st := homeTrack()
+	st.Duration, st.Elapsed = 0, 0
+	calls := 0
+	oldFetch, oldGo, oldMain := homeFetch, homeGo, homeOnMain
+	homeFetch = func(context.Context, lyrics.Track) (lyrics.Result, error) {
+		calls++
+		return lyrics.Result{}, nil
+	}
+	homeGo = func(fn func()) { fn() }
+	homeOnMain = func(fn func()) { fn() }
+	t.Cleanup(func() { homeFetch, homeGo, homeOnMain = oldFetch, oldGo, oldMain })
+
+	_, view, _ := homeShelfWith(t, &st, homeLyricsW+2*earR, func(a *shelf, _ *homePage) {
+		a.settings.SetLyrics(true)
+	})
+	view.Frame()
+	view.Frame()
+	if _, ok := view.Find("home-progress"); ok {
+		t.Fatal("a track without a duration must not draw the seek rail")
+	}
+	if view.HasText("0:00") || view.HasText("-0:00") {
+		t.Fatalf("a track without a duration must not draw clock labels: %v", view.Texts())
+	}
+	if !view.HasText(locales.In("zh-Hans").HomeLyricsNoClock()) {
+		t.Fatalf("the lyrics column must explain the missing timeline: %v", view.Texts())
+	}
+	if calls != 0 {
+		t.Fatalf("homeFetch called %d times for a track with no clock", calls)
+	}
+	if !view.HasText("夜曲") {
+		t.Fatalf("the player itself must stay up: %v", view.Texts())
+	}
+}

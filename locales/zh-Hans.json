@@ -627,6 +627,7 @@
   "homeLyricsLoading": "正在找歌词…",
   "homeLyricsNone": "没有找到这首歌的歌词",
   "homeLyricsFailed": "歌词暂时取不到",
+  "homeLyricsNoClock": "这个播放器没有提供播放进度，歌词无法跟随",
   "homeLyricsProxyAuth": "代理需要认证，Rakko 暂不支持",
   "homeDate": "{t, date, ::MMMMd}",
   "homeWeekday": "{t, date, ::EEEE}",

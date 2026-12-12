@@ -151,7 +151,7 @@ func (p *homePage) prepare(live bool) {
 			p.failed, p.failedErr, p.fetched = false, nil, false
 		}
 	}
-	if !live || !p.host.settings.LyricsOn() || p.loading || p.fetched || p.failed || len(p.lines) > 0 || p.none {
+	if !live || !st.HasClock() || !p.host.settings.LyricsOn() || p.loading || p.fetched || p.failed || len(p.lines) > 0 || p.none {
 		return
 	}
 	p.fetched, p.loading = true, true
@@ -313,17 +313,21 @@ func (p *homePage) player(c *ui.Context, w float32, st platform.NowPlayingState)
 			ui.Box(c.Key("home-eq")).Width(34).Children(func() { m.eqBars(c, true) })
 		}
 	})
-	ui.Row(c.Key("home-seek")).Margin(14, 0, 0, 0).Width(w).AlignItems(ui.Center).Gap(8).Children(func() {
-		rem := float64(0)
-		if dur > 0 {
-			rem = max(0, dur-pos)
-		}
-		nowLabel, remLabel := formatClock(pos), "-"+formatClock(rem)
-		nw, rw := clockLabelW(c, nowLabel, 11.5), clockLabelW(c, remLabel, 11.5)
-		panelLabel(c, nil, nowLabel, 11.5, 500).TextColor(ink3).Width(nw)
-		p.host.seekRail(c, "home-progress", frac, dur, 14, 5).Grow(1).MinWidth(0)
-		panelLabel(c, nil, remLabel, 11.5, 500).TextColor(ink3).Width(rw)
-	})
+	if !st.HasClock() && !p.host.music.seek.drag {
+		ui.Box(c.Key("home-seek")).Height(14).Margin(14, 0, 0, 0)
+	} else {
+		ui.Row(c.Key("home-seek")).Margin(14, 0, 0, 0).Width(w).AlignItems(ui.Center).Gap(8).Children(func() {
+			rem := float64(0)
+			if dur > 0 {
+				rem = max(0, dur-pos)
+			}
+			nowLabel, remLabel := formatClock(pos), "-"+formatClock(rem)
+			nw, rw := clockLabelW(c, nowLabel, 11.5), clockLabelW(c, remLabel, 11.5)
+			panelLabel(c, nil, nowLabel, 11.5, 500).TextColor(ink3).Width(nw)
+			p.host.seekRail(c, "home-progress", frac, dur, 14, 5).Grow(1).MinWidth(0)
+			panelLabel(c, nil, remLabel, 11.5, 500).TextColor(ink3).Width(rw)
+		})
+	}
 	// The lyrics button sits at the left and an empty slot of the same
 	// width at the right, so the transport stays centred.
 	ui.Row(c.Key("home-ctrl")).Margin(16, 0, 0, 0).Width(w).Justify(ui.SpaceBetween).
@@ -390,8 +394,8 @@ func (p *homePage) lyricsBody(c *ui.Context, w float32, st platform.NowPlayingSt
 		})
 		ui.Box(c.Key("home-rule")).Width(1).Height(150).Background(ui.RGBA(255, 255, 255, 0.09))
 		ui.Column(c.Key("home-lyrics-col")).Width(right).Height(pageBodyH).Children(func() {
-			if len(p.lines) == 0 {
-				p.lyricsNote(c, right)
+			if !st.HasClock() || len(p.lines) == 0 {
+				p.lyricsNote(c, right, st)
 				return
 			}
 			p.lyricsView(c, st, right)
@@ -400,12 +404,15 @@ func (p *homePage) lyricsBody(c *ui.Context, w float32, st platform.NowPlayingSt
 	return ui.Box(c).Size(0, 0)
 }
 
-// lyricsNote fills the lyrics column while there are no lines to show:
-// still looking, nothing found for this track, or the service unreachable.
-func (p *homePage) lyricsNote(c *ui.Context, w float32) {
+// lyricsNote fills the lyrics column while there are no lines to show: the
+// player published no timeline, still looking, nothing found for this track,
+// or the service unreachable.
+func (p *homePage) lyricsNote(c *ui.Context, w float32, st platform.NowPlayingState) {
 	l := loc(c)
 	text := l.HomeLyricsNone()
 	switch {
+	case !st.HasClock():
+		text = l.HomeLyricsNoClock()
 	case p.loading || (!p.fetched && !p.none && !p.failed):
 		text = l.HomeLyricsLoading()
 	case p.failed:

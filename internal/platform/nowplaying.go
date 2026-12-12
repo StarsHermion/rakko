@@ -58,3 +58,8 @@ func (s NowPlayingState) Position(now time.Time) float64 {
 	}
 	return pos
 }
+
+// HasClock reports whether the player published a usable timeline: a
+// track without a duration (an unmeasured NetEase build, a livestream, a
+// browser tab) has no position worth drawing.
+func (s NowPlayingState) HasClock() bool { return s.Duration > 0 }

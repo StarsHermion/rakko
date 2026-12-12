@@ -1078,19 +1078,23 @@ func (a *shelf) toolPlayingTallBars(c *ui.Context, st platform.NowPlayingState, 
 		frac = a.music.seek.frac
 		pos = float64(frac) * dur
 	}
-	ui.Row(c.Key("tc-np-track")).AlignItems(ui.Center).Gap(6).FillWidth().Children(func() {
-		rem := float64(0)
-		if dur > 0 {
-			rem = max(0, dur-pos)
-		}
-		// The labels are as wide as their own text at this font: a fixed
-		// width would cut -10:00 and 1:02:03.
-		nowLabel, remLabel := formatClock(pos), "-"+formatClock(rem)
-		nw, rw := clockLabelW(c, nowLabel, 9.5), clockLabelW(c, remLabel, 9.5)
-		panelLabel(c, nil, nowLabel, 9.5, 500).TextColor(ink3).Width(nw)
-		a.seekRail(c, "tc-np-progress", frac, dur, 12, 4).Grow(1).MinWidth(0)
-		panelLabel(c, nil, remLabel, 9.5, 500).TextColor(ink3).Width(rw)
-	})
+	if !st.HasClock() && !a.music.seek.drag {
+		ui.Box(c.Key("tc-np-track")).Height(12).FillWidth()
+	} else {
+		ui.Row(c.Key("tc-np-track")).AlignItems(ui.Center).Gap(6).FillWidth().Children(func() {
+			rem := float64(0)
+			if dur > 0 {
+				rem = max(0, dur-pos)
+			}
+			// The labels are as wide as their own text at this font: a fixed
+			// width would cut -10:00 and 1:02:03.
+			nowLabel, remLabel := formatClock(pos), "-"+formatClock(rem)
+			nw, rw := clockLabelW(c, nowLabel, 9.5), clockLabelW(c, remLabel, 9.5)
+			panelLabel(c, nil, nowLabel, 9.5, 500).TextColor(ink3).Width(nw)
+			a.seekRail(c, "tc-np-progress", frac, dur, 12, 4).Grow(1).MinWidth(0)
+			panelLabel(c, nil, remLabel, 9.5, 500).TextColor(ink3).Width(rw)
+		})
+	}
 	ui.Row(c.Key("tc-np-ctl-tall")).Justify(ui.Center).AlignItems(ui.Center).Gap(ctrlGap).FillWidth().Children(func() {
 		m.controlButton(c, "tc-np-prev", prevFill, loc(c).PreviousTrack(), platform.NPPrevious, 26, 15)
 		m.controlButton(c, "tc-np-toggle", toggleSymbol(st.Playing), playPauseLabel(st.Playing), platform.NPPlayPause, 30, 19)
