@@ -331,3 +331,66 @@ func TestSettingsAIReplaceSavedKey(t *testing.T) {
 		t.Fatalf("locked settings still show key buttons: %v", view.Texts())
 	}
 }
+
+func TestSettingsAILocalKeyReplace(t *testing.T) {
+	stubSettingsSeams(t, false, nil, nil)
+	stubUsageSeams(t, false)
+	var saved []string
+	srcs := map[aiusage.Tool]aiusage.QuotaSource{
+		aiusage.ToolDeepSeek: {Kind: aiusage.SourceLocalKey},
+	}
+	a, view := newSettingsShelf(t)
+	a.settings.Language = "zh-Hans"
+	a.settings.AIUsage.Enabled = true
+	a.usage = newUsageFeature(a, usageDeps{
+		detectSource: func(tool aiusage.Tool) aiusage.QuotaSource { return srcs[tool] },
+		saveSecret: func(tool aiusage.Tool, key string) error {
+			if tool == aiusage.ToolDeepSeek {
+				saved = append(saved, key)
+			}
+			return nil
+		},
+	})
+	a.usage.sources = srcs
+	a.usage.sourcesAt = time.Now()
+	openSettingsPage(t, view, "AI")
+	a.settingsScroll.Y = 120
+	view.Frame()
+	view.Frame()
+	if !view.HasText("已找到 Key") {
+		t.Fatalf("local-key row lacks the found-key label: %v", view.Texts())
+	}
+	if !view.HasText("更换") {
+		t.Fatalf("local-key row lacks the replace button: %v", view.Texts())
+	}
+	if view.HasText("清除") {
+		t.Fatalf("local-key row must not offer clear before a key is saved: %v", view.Texts())
+	}
+	saveTestPNG(t, usageEvidenceDir(t, ""), "settings-ai-localkey-zh.png", view)
+	clickVisible(t, view, "更换")
+	view.Frame()
+	if a.aiQuotaEditTool != string(aiusage.ToolDeepSeek) {
+		t.Fatalf("replace did not open the editor for deepseek (tool=%q)", a.aiQuotaEditTool)
+	}
+	if !view.HasText("保存") {
+		t.Fatalf("key editor missing after replace: %v", view.Texts())
+	}
+	saveTestPNG(t, usageEvidenceDir(t, ""), "settings-ai-localkey-editor-zh.png", view)
+	a.aiQuotaKeyInput = "sk-local-replaced"
+	view.Frame()
+	clickVisible(t, view, "保存")
+	view.Frame()
+	if len(saved) != 1 || saved[0] != "sk-local-replaced" {
+		t.Fatalf("saved keys = %v, want [sk-local-replaced] (only once)", saved)
+	}
+	if a.aiQuotaEditTool != "" {
+		t.Fatalf("editor stayed open after save: %q", a.aiQuotaEditTool)
+	}
+	// Locked settings hide the replace button.
+	a.settingsBroken = true
+	view.Frame()
+	view.Frame()
+	if view.HasText("更换") {
+		t.Fatalf("locked settings still show the replace button: %v", view.Texts())
+	}
+}
