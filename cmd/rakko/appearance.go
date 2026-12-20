@@ -83,3 +83,12 @@ func (a *shelf) panelFill(p *ui.Painter, path *ui.Path, body ui.Rect, botR float
 
 // reduceTransparency is a seam so headless tests never touch AppKit.
 var reduceTransparency = func() bool { return platform.ReduceTransparency() }
+
+func (a *shelf) usesNativeNotchGlass() bool {
+	return a.nativeNotchGlass && a.settings.LiquidGlass.Enabled && !a.reduceTrans
+}
+
+func nativeGlassPane(box ui.Rect, opacity float32) platform.NotchGlassPane {
+	return platform.NotchGlassPane{X: float64(box.X), Y: float64(box.Y),
+		Width: float64(box.W), Height: float64(box.H), Opacity: float64(opacity)}
+}

@@ -96,21 +96,22 @@ const (
 // window frame to hold while the springs are in flight, and whether a
 // spring is still on its way (the frame keeps overshoot room until then).
 type shellMotion struct {
-	w, h, peekW, peekH float32
-	shakeX             float32 // the error shake's current offset: the capsule's hit box follows it
-	openK              float32 // the drawn open interpolation: 0 = folded to the peek shape
-	levelK             float32 // the drawn level interpolation: 0 = island, 1 = sheet
-	peekK              float32 // the drawn peek interpolation, for the close clamp
-	resultsH           float32 // the drawn results sheet's height under the search bar (0 = none)
-	navK               float32 // how far the page capsule is shown: 0 hidden, 1 settled
-	homeW              float32 // the drawn search bar's width (0 = not drawn yet)
-	pageW, pageH       float32 // the drawn page box the shell is sized from (0 = not drawn yet)
-	revealK            float32 // the content's drawn opacity: the open spring's, or the close fade's
-	focusK             float32 // how far the island's search drop has been taken: 0 = its own row
-	peekKind           peekKind
-	openMoving         bool // the opening spring has not come to rest
-	sizeMoving         bool // a peek-shape morph has not come to rest
-	peek               bool // w and h are the peek shape's, not the panel's
+	w, h, peekW, peekH   float32
+	shakeX               float32 // the error shake's current offset: the capsule's hit box follows it
+	openK                float32 // the drawn open interpolation: 0 = folded to the peek shape
+	levelK               float32 // the drawn level interpolation: 0 = island, 1 = sheet
+	peekK                float32 // the drawn peek interpolation, for the close clamp
+	resultsH             float32 // the drawn results sheet's height under the search bar (0 = none)
+	resultsGlassPrepared bool    // the native results backdrop had a frame to lay out
+	navK                 float32 // how far the page capsule is shown: 0 hidden, 1 settled
+	homeW                float32 // the drawn search bar's width (0 = not drawn yet)
+	pageW, pageH         float32 // the drawn page box the shell is sized from (0 = not drawn yet)
+	revealK              float32 // the content's drawn opacity: the open spring's, or the close fade's
+	focusK               float32 // how far the island's search drop has been taken: 0 = its own row
+	peekKind             peekKind
+	openMoving           bool // the opening spring has not come to rest
+	sizeMoving           bool // a peek-shape morph has not come to rest
+	peek                 bool // w and h are the peek shape's, not the panel's
 }
 
 // feedback is the capsule's state: what it says, for how long, and how wide

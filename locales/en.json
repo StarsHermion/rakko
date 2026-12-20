@@ -1,4 +1,8 @@
 {
+  "settingsLiquidGlass": "Liquid Glass",
+  "settingsLiquidGlassEffect": "Liquid Glass style",
+  "settingsLiquidGlassEffectOne": "Standard",
+  "settingsLiquidGlassEffectTwo": "Deep",
   "@@locale": "en",
   "appTrayTooltip": "Rakko · Notch Utility",
   "windowSettings": "Rakko Settings",

@@ -1,4 +1,8 @@
 {
+  "settingsLiquidGlass": "液态玻璃",
+  "settingsLiquidGlassEffect": "液态玻璃样式",
+  "settingsLiquidGlassEffectOne": "标准",
+  "settingsLiquidGlassEffectTwo": "深邃",
   "@@locale": "zh-Hans",
   "appTrayTooltip": "Rakko · 刘海工具",
   "windowSettings": "Rakko 设置",

@@ -660,6 +660,7 @@ func (a *shelf) newNotchWindow() {
 	a.win = newOverlayWindow(appName, mygo.Rectangle{Width: sheetW, Height: sheetH}, 0, a.view)
 	a.winH = a.win.NativeHandle()
 	platform.ConfigureNotchWindow(a.winH)
+	a.nativeNotchGlass = platform.NotchGlassAvailable()
 	// The panel is topmost, and a system popup menu opened from it is not:
 	// lift the menus this process shows into the topmost band, so one opened
 	// over the panel is not painted over. The watch needs the window's own

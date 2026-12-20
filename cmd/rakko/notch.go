@@ -1797,6 +1797,7 @@ func (a *shelf) show(edge bool) {
 	a.lastAct = time.Now() // using the shelf is activity: the otter stays awake
 	a.snap.drawn = a.snap.panel
 	a.visible, a.edgeOpened, a.received = true, edge, false
+	a.prepareNotchGlass = a.usesNativeNotchGlass() && !a.snap.drawn && a.fx.openK == 0
 	if hoverFilesFromOffer && edge && a.dragging && !a.ownDrag && !a.dragOpenTools && !a.hoverOfferKnown {
 		a.hoverWaitUntil = time.Now().Add(dropOfferWaitGrace)
 	} else {

@@ -407,6 +407,46 @@ func TestSettingsViewSegmentedApplies(t *testing.T) {
 	}
 }
 
+func TestSettingsViewLiquidGlass(t *testing.T) {
+	stubSettingsSeams(t, false, nil, nil)
+	a, view := newSettingsShelf(t)
+	a.nativeNotchGlass = true
+	openSettingsPage(t, view, "外形与提示")
+	if a.usesNativeNotchGlass() || a.settings.LiquidGlass.SelectedEffect() != 1 {
+		t.Fatal("Liquid Glass must be opt-in and start with the standard style")
+	}
+	clickVisible(t, view, "液态玻璃")
+	view.Frame()
+	if !a.usesNativeNotchGlass() {
+		t.Fatal("Liquid Glass did not turn on")
+	}
+	clickVisible(t, view, "深邃")
+	if a.settings.LiquidGlass.SelectedEffect() != 2 {
+		t.Fatal("the Liquid Glass style did not switch to effect 2")
+	}
+	clickVisible(t, view, "液态玻璃")
+	view.Frame()
+	if a.usesNativeNotchGlass() {
+		t.Fatal("turning off Liquid Glass must restore the base renderer")
+	}
+	if _, shown := view.Find("深邃"); shown {
+		t.Fatal("the effect selector should be hidden while Liquid Glass is off")
+	}
+	saved, err := settings.Load(a.dataDir)
+	if err != nil || saved.LiquidGlass.Enabled || saved.LiquidGlass.SelectedEffect() != 2 {
+		t.Fatalf("the off state and selected effect were not saved: %+v, %v", saved.LiquidGlass, err)
+	}
+	clickVisible(t, view, "液态玻璃")
+	if !a.usesNativeNotchGlass() || a.settings.LiquidGlass.SelectedEffect() != 2 {
+		t.Fatal("re-enabling Liquid Glass should restore effect 2")
+	}
+	clickVisible(t, view, "标准")
+	saved, err = settings.Load(a.dataDir)
+	if err != nil || !saved.LiquidGlass.Enabled || saved.LiquidGlass.SelectedEffect() != 1 {
+		t.Fatalf("the switch back to effect 1 was not saved: %+v, %v", saved.LiquidGlass, err)
+	}
+}
+
 func TestSettingsViewBrokenDisablesEditing(t *testing.T) {
 	stubSettingsSeams(t, false, nil, nil)
 	dir := t.TempDir()
@@ -1081,5 +1121,22 @@ func TestSettingsFrameForChrome(t *testing.T) {
 	macContent := settingsFrameForChrome(smallWork, 900, 700, false, outer, inner)
 	if macContent != settingsFrame(smallWork, 900, 700) {
 		t.Fatalf("mac content = %+v, want %+v", macContent, settingsFrame(smallWork, 900, 700))
+	}
+}
+
+func TestLiquidGlassAvailability(t *testing.T) {
+	a := &shelf{}
+	a.settings.LiquidGlass.Enabled = true
+	if a.usesNativeNotchGlass() {
+		t.Fatal("missing native renderer must fall back")
+	}
+	a.nativeNotchGlass = true
+	a.reduceTrans = true
+	if a.usesNativeNotchGlass() {
+		t.Fatal("Reduce Transparency must override glass")
+	}
+	a.reduceTrans = false
+	if !a.usesNativeNotchGlass() {
+		t.Fatal("glass should resume after Reduce Transparency")
 	}
 }

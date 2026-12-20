@@ -95,6 +95,8 @@ go run github.com/egoist/mygo/cmd/mygo build                          # macOS
 go run github.com/egoist/mygo/cmd/mygo build -platform windows/amd64  # Windows
 ```
 
+On macOS 26 or later, enable Liquid Glass in the appearance settings and choose Standard or Deep. Reduce Transparency takes precedence. The normal build uses the macOS 26 SDK or newer to compile the optional Swift renderer into the app’s resources. Older SDKs and systems use the original renderer. The additional refraction and focus adjustments depend on AppKit internals and are limited to macOS 26 and 27.
+
 <details>
 <summary>Repository layout &amp; checks</summary>
 

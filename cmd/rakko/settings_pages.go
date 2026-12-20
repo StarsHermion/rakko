@@ -75,6 +75,27 @@ func (a *shelf) settingsNotchPage(c *ui.Context) {
 				settingsButton(c, "island-reset", l.SettingsIslandReset(), false, a.resetIslandPosition)
 			})
 		}
+		if a.nativeNotchGlass {
+			settingsSep(c, "liquid-glass")
+			glass := a.settings.LiquidGlass
+			settingsToggleRow(c, "liquid-glass", l.SettingsLiquidGlass(), "", glass.Enabled, func(on bool) {
+				next := a.settings
+				next.LiquidGlass.Enabled = on
+				a.applySettings(next)
+			})
+			if glass.Enabled {
+				settingsSep(c, "liquid-glass-effect")
+				settingsRow(c, "liquid-glass-effect", l.SettingsLiquidGlassEffect(), "", func() {
+					index := glass.SelectedEffect() - 1
+					if style := settingsSegmented(c, "liquid-glass-effect", l.SettingsLiquidGlassEffect(), &index,
+						l.SettingsLiquidGlassEffectOne(), l.SettingsLiquidGlassEffectTwo()); style.Changed() {
+						next := a.settings
+						next.LiquidGlass.Effect = index + 1
+						a.applySettings(next)
+					}
+				})
+			}
+		}
 	})
 
 	if opts := a.displaySettingOptions(l); len(opts) > 0 {

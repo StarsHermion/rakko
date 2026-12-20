@@ -35,6 +35,46 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// SettingsLiquidGlass says "液态玻璃"
+// in the language the app shows.
+func SettingsLiquidGlass() string { return In(i18n.Locale()).SettingsLiquidGlass() }
+
+// SettingsLiquidGlass says "液态玻璃"
+// in the language of msgs.
+func (msgs Messages) SettingsLiquidGlass() string {
+	return Catalog.Format(msgs.locale, "settingsLiquidGlass", nil)
+}
+
+// SettingsLiquidGlassEffect says "液态玻璃样式"
+// in the language the app shows.
+func SettingsLiquidGlassEffect() string { return In(i18n.Locale()).SettingsLiquidGlassEffect() }
+
+// SettingsLiquidGlassEffect says "液态玻璃样式"
+// in the language of msgs.
+func (msgs Messages) SettingsLiquidGlassEffect() string {
+	return Catalog.Format(msgs.locale, "settingsLiquidGlassEffect", nil)
+}
+
+// SettingsLiquidGlassEffectOne says "标准"
+// in the language the app shows.
+func SettingsLiquidGlassEffectOne() string { return In(i18n.Locale()).SettingsLiquidGlassEffectOne() }
+
+// SettingsLiquidGlassEffectOne says "标准"
+// in the language of msgs.
+func (msgs Messages) SettingsLiquidGlassEffectOne() string {
+	return Catalog.Format(msgs.locale, "settingsLiquidGlassEffectOne", nil)
+}
+
+// SettingsLiquidGlassEffectTwo says "深邃"
+// in the language the app shows.
+func SettingsLiquidGlassEffectTwo() string { return In(i18n.Locale()).SettingsLiquidGlassEffectTwo() }
+
+// SettingsLiquidGlassEffectTwo says "深邃"
+// in the language of msgs.
+func (msgs Messages) SettingsLiquidGlassEffectTwo() string {
+	return Catalog.Format(msgs.locale, "settingsLiquidGlassEffectTwo", nil)
+}
+
 // AppTrayTooltip says "Rakko · 刘海工具"
 // in the language the app shows.
 func AppTrayTooltip() string { return In(i18n.Locale()).AppTrayTooltip() }

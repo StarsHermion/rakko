@@ -25,6 +25,8 @@ import (
 
 // UI、历史与本机 API 由 mygo 主线程串行拥有。
 type shelf struct {
+	nativeNotchGlass, glassAttached                             bool
+	prepareNotchGlass                                           bool
 	win                                                         *mygo.Window
 	winH                                                        uintptr // cached on creation; zero for a headless surface
 	tray                                                        *mygo.Tray

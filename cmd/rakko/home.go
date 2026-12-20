@@ -493,10 +493,18 @@ func (a *shelf) resultsView(c *ui.Context, r ui.Rect, opacity float32) {
 	// the content's opacity: an opaque plate at a spring's mid-height is
 	// exactly the empty black bar this keeps from showing.
 	opacity *= resultsFade(r.H)
-	glassBase(c, "results-base", r, radius, opacity)
+	native := a.usesNativeNotchGlass()
+	if !native {
+		glassBase(c, "results-base", r, radius, opacity)
+	} else {
+		radius = min(28, r.H/2)
+	}
 	box := ui.Column(c.Key("results")).Absolute().Left(r.X).Top(r.Y).Width(r.W).Height(r.H).
 		Padding(resultsPad, resultsPad, resultsPad, resultsPad).Clip().Opacity(opacity).
-		Radius(radius).Draw(glassPaneDraw(radius)).Border(0.5, paneRim)
+		Radius(radius)
+	if !native {
+		box.Draw(glassPaneDraw(radius)).Border(0.5, paneRim)
+	}
 	box.Children(func() {
 		if len(hits) == 0 {
 			// Still gathering: the sheet has no row to show yet, and
@@ -631,10 +639,18 @@ func navCapsuleButton(c *ui.Context, key, label string, w, h float32, activeBg, 
 // page; on the page already shown it goes back to the search bar.
 func (a *shelf) navView(c *ui.Context, r ui.Rect, opacity float32) {
 	l := loc(c)
-	glassBase(c, "nav-base", r, navH/2, opacity)
+	native := a.usesNativeNotchGlass()
+	if !native {
+		glassBase(c, "nav-base", r, navH/2, opacity)
+	}
 	row := navCapsuleRow(c, "nav", r.H, navPadX, navBtnGap).
 		Absolute().Left(r.X).Top(r.Y).Width(r.W).
-		Opacity(opacity).Draw(glassPaneDraw(navH / 2))
+		Opacity(opacity)
+	if native {
+		row.Border(0, ui.Transparent)
+	} else {
+		row.Draw(glassPaneDraw(navH / 2))
+	}
 	if opacity < 0.5 {
 		row.IgnoreInput(true)
 	}

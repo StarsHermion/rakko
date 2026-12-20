@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"rakko/internal/platform"
 	"rakko/internal/store"
 )
 
@@ -428,6 +429,27 @@ func (a *shelf) view(c *ui.Context) {
 	a.homeRowsOK = false
 	blank := a.blankFrame
 	a.blankFrame = false
+	var glassFrame platform.NotchGlassFrame
+	if a.usesNativeNotchGlass() && !a.glassAttached {
+		a.glassAttached = platform.InstallNotchGlass(a.winH)
+		if !a.glassAttached {
+			a.nativeNotchGlass = false
+		}
+	}
+	if a.glassAttached && !a.usesNativeNotchGlass() {
+		platform.UpdateNotchGlass(a.winH, nil)
+		a.glassAttached = false
+		a.prepareNotchGlass = false
+		a.fx.resultsGlassPrepared = false
+	}
+	if a.glassAttached {
+		defer func() {
+			if blank {
+				glassFrame = platform.NotchGlassFrame{}
+			}
+			platform.UpdateNotchGlass(a.winH, &glassFrame)
+		}()
+	}
 	if !blank {
 		// Content is on the canvas again: a resize must ask for a new
 		// blank frame first.
@@ -570,6 +592,17 @@ func (a *shelf) view(c *ui.Context) {
 	// Keep one native drop target across all states. The transparent root does
 	// not paint the theme background; clipping contains every animation frame.
 	zone := ui.Column(c.Key("shelf")).Fill().AlignItems(ui.Center).Clip()
+	nativeGlass := a.usesNativeNotchGlass()
+	if nativeGlass {
+		glassFrame.Effect = float64(a.settings.LiquidGlass.SelectedEffect())
+	}
+	nativePanelShell := nativeGlass && !a.snap.panel && !a.snap.drawn
+	prepareGlass := nativePanelShell && a.visible && !blank && a.prepareNotchGlass
+	if prepareGlass {
+		// Give the fixed-size glass a frame to lay out while still covered.
+		a.prepareNotchGlass = false
+		c.After(time.Millisecond)
+	}
 	// Draw springs at display cadence. Their last drawn values also drive
 	// native frame size and mouse pass-through.
 	openK, peekK, contentK := a.progress, a.peekProgress, float32(1)
@@ -579,6 +612,10 @@ func (a *shelf) view(c *ui.Context) {
 	sizeAnim := peekSpring
 	if a.win != nil {
 		openAnim := panelOpenSpring
+		if nativePanelShell {
+			// The reveal fits inside the fully open glass, so it cannot bounce beyond it.
+			openAnim.Spring.Bounce = 0
+		}
 		peekAnim := peekSpring
 		if openTarget == 0 {
 			openAnim = closeSpring
@@ -605,7 +642,9 @@ func (a *shelf) view(c *ui.Context) {
 		if peekTarget == 0 {
 			peekAnim.Spring.Velocity = -0.5 // 收起反向同样不带外冲速度
 		}
-		if reduceMotion(c) {
+		if prepareGlass {
+			openK = zone.Jump("open", 0)
+		} else if reduceMotion(c) {
 			// Reduce Motion: the shell takes its size at once and only the
 			// content fades — no spring, no overshoot, no travel.
 			openK = zone.Jump("open", openTarget)
@@ -631,7 +670,7 @@ func (a *shelf) view(c *ui.Context) {
 		// the value rests at 0 — a Jump, not a spring — so every opening,
 		// fresh or out of a close in flight, starts the content from
 		// nothing instead of a stale fraction.
-		if a.visible {
+		if a.visible && !prepareGlass {
 			contentK = zone.AnimateTo("content", 1, contentSpring)
 		} else {
 			contentK = zone.Jump("content", 0)
@@ -651,6 +690,9 @@ func (a *shelf) view(c *ui.Context) {
 		// stays under a point, so the fold visibly finishes instead of
 		// jumping the last points.
 		openK, peekK = max(openK, 0), max(peekK, 0)
+		if nativePanelShell {
+			openK = min(openK, 1)
+		}
 		if openK < 0.002 {
 			openK = 0
 		}
@@ -885,7 +927,14 @@ func (a *shelf) view(c *ui.Context) {
 	// capsule spring on their own channels; the shell reads the bar's
 	// drawn width (shellSize), the frame and the hit test the sheet's.
 	homeTarget, resultsTarget, navTarget := a.homeBoxW(), a.resultsTargetH(), float32(0)
-	if a.visible && !(a.snap.panel || a.snap.drawn) && !a.onboardingPending() {
+	hasQuery := strings.TrimSpace(a.homeQuery) != ""
+	nativeResults := nativeGlass && expanded && hasQuery && !blank
+	prepareResultsGlass := nativeResults && resultsTarget > 0 && !a.fx.resultsGlassPrepared
+	if prepareResultsGlass {
+		// Lay out the target-size backdrop while the result rows are still covered.
+		c.After(time.Millisecond)
+	}
+	if a.visible && !prepareGlass && !(a.snap.panel || a.snap.drawn) && !a.onboardingPending() {
 		navTarget = 1
 	}
 	homeWd, resultsH, navK := homeTarget, resultsTarget, navTarget
@@ -895,15 +944,22 @@ func (a *shelf) view(c *ui.Context) {
 		} else {
 			homeWd = zone.AnimateTo("home-w", homeTarget, levelSpring)
 		}
-		if reduceMotion(c) || a.fx.openK == 0 {
+		jumpBelow := reduceMotion(c) || a.fx.openK == 0
+		if jumpBelow {
 			// Just opening (the last frame was still folded): the channels
 			// start at their targets instead of a spring a hidden window
 			// froze mid-flight leaking into this open.
-			resultsH = zone.Jump("results-h", resultsTarget)
 			navK = zone.Jump("nav", navTarget)
 		} else {
-			resultsH = zone.AnimateTo("results-h", resultsTarget, levelSpring)
 			navK = zone.AnimateTo("nav", navTarget, contentSpring)
+		}
+		switch {
+		case prepareResultsGlass:
+			resultsH = zone.Jump("results-h", 0)
+		case jumpBelow:
+			resultsH = zone.Jump("results-h", resultsTarget)
+		default:
+			resultsH = zone.AnimateTo("results-h", resultsTarget, levelSpring)
 		}
 		resultsH, navK = max(resultsH, 0), min(max(navK, 0), 1)
 		if !a.visible {
@@ -911,6 +967,7 @@ func (a *shelf) view(c *ui.Context) {
 			navK = min(navK, closeK)
 		}
 	}
+	a.fx.resultsGlassPrepared = nativeResults && (resultsTarget > 0 || resultsH > 0.5)
 	a.fx.homeW, a.fx.resultsH, a.fx.navK = homeWd, resultsH, navK
 	// A page's own box can change under an open shell: the tools page
 	// grows with its cards and the home page widens to its lyrics. The
@@ -988,7 +1045,39 @@ func (a *shelf) view(c *ui.Context) {
 		corner = 22
 	}
 	shift := float32(a.shellCentreX(openK) - a.stripCenter())
+	// The expanded panel uses native glass in either shape. The idle capsule,
+	// notices and drop hints still paint their own compact shapes.
+	nativeShell := nativePanelShell && (expanded || closing) && openK > 0.015
+	canvasWidth, _ := c.Size()
+	if nativePanelShell && (a.visible || nativeShell) {
+		width, height := a.shellSizeAt(1, levelK, peekK, peekW, peekH, pageW, pageH)
+		materialTop := top
+		if a.island {
+			glassFrame.IslandRadius = float64(corner)
+			width, height = max(width, shellW), max(height, shellH)
+			if a.shellUp() {
+				// Keep the reveal inside its backing material as it grows up.
+				materialTop = top + shellH - height
+			}
+		}
+		glassFrame.ShellMaterial = nativeGlassPane(ui.Rect{X: (canvasWidth-width)/2 + shift + a.appsDrawOff() + shake,
+			Y: materialTop, W: width, H: height}, 1)
+		if a.currentLevel() == 1 {
+			glassFrame.Search = 1
+		}
+	}
+	if nativeShell {
+		glassFrame.Shell = nativeGlassPane(ui.Rect{X: (canvasWidth-shellW)/2 + shift + a.appsDrawOff() + shake,
+			Y: top, W: shellW, H: shellH}, 1)
+		if !a.island {
+			glassFrame.NotchHeight = float64(a.notchH)
+		}
+		glassFrame.Progress = float64(min(max(openK, 0), 1))
+	}
 	zone.Draw(func(p *ui.Painter, r ui.Rect) {
+		if nativeShell {
+			return
+		}
 		x0 := (r.W-shellW)/2 + shift + a.appsDrawOff()
 		x1 := x0 + shellW
 		y0 := top
@@ -1140,6 +1229,25 @@ func (a *shelf) view(c *ui.Context) {
 		// The results sheet and the page capsule hang under the shell on
 		// its axis; their boxes follow the drawn shell in the same frame.
 		results, nav := a.belowBoxes(shellW, shellH, resultsH)
+		if nativeGlass {
+			left := (canvasWidth-shellW)/2 + shift
+			if nativeResults && (resultsTarget > 0 || results.H > 0.5) {
+				box := results
+				box.X += left
+				box.Y += top
+				material := ui.Rect{X: box.X + (box.W-homeTarget)/2, Y: box.Y, W: homeTarget, H: resultsTarget}
+				glassFrame.ResultsMaterial = nativeGlassPane(material, 1)
+				if results.H > 0.5 {
+					glassFrame.Results = nativeGlassPane(box, reveal*resultsFade(results.H))
+				}
+			}
+			if navK > 0.01 {
+				box := nav
+				box.X += left
+				box.Y += top
+				glassFrame.Navigation = nativeGlassPane(box, navK)
+			}
+		}
 		hang := ui.Column(c.Key("hang")).Absolute().Top(top).Left(0).Right(0).AlignItems(ui.Center).PassThrough()
 		hang.Children(func() {
 			box := ui.Box(c.Key("hang-box")).Width(shellW).Height(nav.Y + nav.H).PassThrough()
@@ -1148,7 +1256,7 @@ func (a *shelf) view(c *ui.Context) {
 				// No query, no sheet: while its height spring is still
 				// retracting (or a frozen value leaked into an open) the
 				// pane has nothing to show, so not even its base paints.
-				if results.H > 0.5 && strings.TrimSpace(a.homeQuery) != "" {
+				if results.H > 0.5 && hasQuery {
 					a.resultsView(c, results, reveal)
 				}
 				if navK > 0.01 {

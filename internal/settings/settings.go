@@ -60,7 +60,8 @@ type Settings struct {
 	RemoveAfterDrag bool `json:"removeAfterDrag"`
 	// ShellStyle is the closed shelf's outer shape on a screen with a
 	// camera housing. Screens without one always draw the island.
-	ShellStyle ShellStyle `json:"shellStyle"`
+	ShellStyle  ShellStyle          `json:"shellStyle"`
+	LiquidGlass LiquidGlassSettings `json:"liquidGlass"`
 	// Display pins the shelf to a screen: "" follows the pointer, "main"
 	// stays on the primary display, and a decimal display id pins to that
 	// display (falling back to primary while unplugged).
@@ -137,6 +138,19 @@ type Settings struct {
 	// SysMon configures the 系统性能监控 tool card, detail popover, and
 	// optional resting notch/island wings.
 	SysMon SysMonSettings `json:"sysMon"`
+}
+
+// LiquidGlassSettings remembers the selected effect while glass is off.
+type LiquidGlassSettings struct {
+	Enabled bool `json:"enabled"`
+	Effect  int  `json:"effect"`
+}
+
+func (s LiquidGlassSettings) SelectedEffect() int {
+	if s.Effect == 2 {
+		return 2
+	}
+	return 1
 }
 
 // 1×1 tool card primary metric options and notch/island wing metrics.
@@ -631,6 +645,7 @@ func Default() Settings {
 		RemoveAfterDrag:  false,
 		SnapWindows:      true,
 		ShellStyle:       defaultShellStyle,
+		LiquidGlass:      LiquidGlassSettings{Effect: 1},
 		SearchMode:       SearchModeAll,
 		LiveActivities: LiveActivitySettings{
 			Charging:   true,
