@@ -5,6 +5,7 @@ dist/
 dist.noindex/
 .scratch/
 resources/darwin-arm64/*.bundle
+resources/darwin-arm64/RakkoGlass.dylib
 
 # Local development material is not part of the public source distribution.
 /SPEC.md
